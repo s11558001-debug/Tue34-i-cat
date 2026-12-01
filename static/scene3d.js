@@ -168,7 +168,7 @@ for(let i=0;i<3;i++) {
   const tag=roundedLabel(['橘貓點心盤','虎斑點心盤','三花點心盤'][i]); tag.position.set(0,.55,.8); tag.scale.set(1.4,.28,1); pg.add(tag);
 }
 
-function createFaceTexture(kind, manager=false) {
+function createFaceTexture(kind, manager=false, mood='hungry') {
   const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
   const c=canvas.getContext('2d');
   c.clearRect(0,0,512,512);
@@ -176,11 +176,34 @@ function createFaceTexture(kind, manager=false) {
   c.beginPath(); c.ellipse(256,260,208,202,0,0,Math.PI*2); c.fill();
   if(kind==='tabby'&&!manager) { c.strokeStyle='#343b43'; c.lineWidth=22; for(let x of [150,205,307,362]) { c.beginPath(); c.moveTo(x,92); c.quadraticCurveTo(x-35,175,x,215); c.stroke(); } }
   if(kind==='calico'&&!manager) { c.fillStyle='#d9824e'; c.beginPath(); c.ellipse(160,120,72,48,-.4,0,Math.PI*2); c.fill(); c.fillStyle='#34343a'; c.beginPath(); c.ellipse(345,115,68,50,.4,0,Math.PI*2); c.fill(); }
+  // Expressions are redrawn on the 2D face texture whenever the game state changes.
   c.fillStyle='#49352d';
-  for(const x of [184,328]) { c.beginPath(); c.ellipse(x,245,20,30,0,0,Math.PI*2); c.fill(); }
-  c.fillStyle='#fff'; for(const x of [178,322]) { c.beginPath(); c.arc(x,235,7,0,Math.PI*2); c.fill(); }
-  c.fillStyle='#d98d8a'; c.beginPath(); c.moveTo(244,290); c.quadraticCurveTo(256,278,268,290); c.quadraticCurveTo(256,307,244,290); c.fill();
-  c.strokeStyle='#49352d'; c.lineWidth=7; c.lineCap='round'; c.beginPath(); c.moveTo(256,302); c.quadraticCurveTo(230,335,211,315); c.moveTo(256,302); c.quadraticCurveTo(282,335,301,315); c.stroke();
+  if(mood==='hungry') {
+    for(const x of [184,328]) { c.beginPath(); c.ellipse(x,250,19,25,0,0,Math.PI*2); c.fill(); }
+    c.fillStyle='#fff'; for(const x of [178,322]) { c.beginPath(); c.arc(x,239,7,0,Math.PI*2); c.fill(); }
+    c.fillStyle='#d98d8a'; c.beginPath(); c.ellipse(256,320,24,31,0,0,Math.PI*2); c.fill();
+    c.fillStyle='#78c9ec'; c.beginPath(); c.arc(288,342,8,0,Math.PI*2); c.fill();
+  } else if(mood==='scared') {
+    for(const x of [184,328]) { c.beginPath(); c.arc(x,245,31,0,Math.PI*2); c.fill(); }
+    c.fillStyle='#fff'; for(const x of [184,328]) { c.beginPath(); c.arc(x,238,12,0,Math.PI*2); c.fill(); }
+    c.strokeStyle='#49352d'; c.lineWidth=9; c.beginPath(); c.moveTo(224,300); c.quadraticCurveTo(256,350,288,300); c.stroke();
+  } else if(mood==='sad') {
+    for(const x of [184,328]) { c.beginPath(); c.ellipse(x,250,23,17,0,0,Math.PI*2); c.fill(); }
+    c.fillStyle='#78c9ec'; for(const x of [180,332]) { c.beginPath(); c.ellipse(x,292,13,24,.15,0,Math.PI*2); c.fill(); }
+    c.strokeStyle='#49352d'; c.lineWidth=8; c.beginPath(); c.moveTo(222,335); c.quadraticCurveTo(256,300,290,335); c.stroke();
+  } else if(mood==='smug') {
+    c.lineWidth=10; c.beginPath(); c.moveTo(150,242); c.lineTo(213,225); c.moveTo(300,225); c.lineTo(363,242); c.stroke();
+    c.beginPath(); c.moveTo(235,318); c.quadraticCurveTo(282,350,320,300); c.stroke();
+  } else if(mood==='angry') {
+    c.lineWidth=13; c.beginPath(); c.moveTo(145,208); c.lineTo(218,238); c.moveTo(294,238); c.lineTo(367,208); c.stroke();
+    c.beginPath(); c.ellipse(184,252,22,30,0,0,Math.PI*2); c.ellipse(328,252,22,30,0,0,Math.PI*2); c.fill();
+    c.beginPath(); c.ellipse(256,330,43,32,0,0,Math.PI*2); c.fill();
+  } else {
+    for(const x of [184,328]) { c.beginPath(); c.ellipse(x,245,20,30,0,0,Math.PI*2); c.fill(); }
+    c.fillStyle='#fff'; for(const x of [178,322]) { c.beginPath(); c.arc(x,235,7,0,Math.PI*2); c.fill(); }
+    c.fillStyle='#d98d8a'; c.beginPath(); c.moveTo(244,290); c.quadraticCurveTo(256,278,268,290); c.quadraticCurveTo(256,307,244,290); c.fill();
+    c.strokeStyle='#49352d'; c.lineWidth=7; c.lineCap='round'; c.beginPath(); c.moveTo(256,302); c.quadraticCurveTo(230,335,211,315); c.moveTo(256,302); c.quadraticCurveTo(282,335,301,315); c.stroke();
+  }
   c.strokeStyle='#6c5142'; c.lineWidth=4;
   for(const side of [-1,1]) for(let k=0;k<2;k++) { c.beginPath(); c.moveTo(side*310,300+k*22,); c.lineTo(side*420,285+k*35); c.stroke(); }
   if(manager) {
@@ -204,12 +227,23 @@ function createCat(kind, name, manager=false) {
     const inner=new THREE.Mesh(new THREE.ConeGeometry(.095,.27,4),mat('#d88f87')); inner.position.set(x,2.02,.22); inner.rotation.z=x<0?.24:-.24; root.add(inner);
   }
   // face texture plane
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(.77,.77),new THREE.MeshBasicMaterial({map:createFaceTexture(kind,manager),transparent:true}));
+  const initialMood=manager?'idle':'hungry';
+  const faceMaterial=new THREE.MeshBasicMaterial({map:createFaceTexture(kind,manager,initialMood),transparent:true});
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(.77,.77),faceMaterial);
   face.position.set(0,1.62,.515); root.add(face);
   // legs and paws
-  for(const x of [-.32,.32]) for(const z of [-.28,.3]) {
+  for(const x of [-.32,.32]) {
+    const z=-.28;
     cylinder(root,.12,.14,.48,[x,.38,z],fur,14);
     sphere(root,.15,[x,.17,z+.035],lightFur,[1,.55,1.15]);
+  }
+  // Front paws are separate pivots so the pounce animation can spread them.
+  const frontPaws=[];
+  for(const x of [-.36,.36]) {
+    const pivot=new THREE.Group(); pivot.position.set(x,.83,.38); root.add(pivot);
+    cylinder(pivot,.105,.13,.48,[0,-.22,.04],fur,14);
+    sphere(pivot,.14,[0,-.47,.09],lightFur,[1,.58,1.1]);
+    frontPaws.push(pivot);
   }
   // curved tail
   const points=[new THREE.Vector3(.42,.68,-.35),new THREE.Vector3(.82,.78,-.65),new THREE.Vector3(.98,1.18,-.85),new THREE.Vector3(.76,1.42,-.88)];
@@ -233,11 +267,16 @@ function createCat(kind, name, manager=false) {
   }
   const nameTag=roundedLabel(name, '#fff8e9','#654632'); nameTag.position.set(0,2.48,.1); nameTag.scale.set(1.15,.29,1); root.add(nameTag);
   root.userData.kind=kind; root.userData.name=name; root.userData.manager=manager; root.userData.nameSprite=nameTag;
+  root.userData.faceMaterial=faceMaterial; root.userData.mood=initialMood; root.userData.frontPaws=frontPaws;
   return root;
 }
 
 const playerCats=[];
 const managerCat=createCat('manager','海盜店長',true); managerCat.position.set(-5.7,0,-5.4); managerCat.scale.set(.86,.86,.86); scene.add(managerCat);
+const alarmLight=new THREE.PointLight('#ff3e36',0,13,2); alarmLight.position.set(0,3.1,-2.1); scene.add(alarmLight);
+const sirenGroup=new THREE.Group(); sirenGroup.position.set(0,1.9,-2.1); scene.add(sirenGroup);
+cylinder(sirenGroup,.27,.27,.13,[0,0,0],mat('#b83e36'),24);
+const sirenBulb=sphere(sirenGroup,.2,[0,.2,0],mat('#ff554b',.2),[1,.8,1]);
 const defaultNames=['橘橘','灰灰','花花'];
 for(let i=0;i<3;i++) { const cat=createCat(['orange','tabby','calico'][i],defaultNames[i]); scene.add(cat); playerCats.push(cat); }
 
@@ -263,6 +302,9 @@ function updatePlates(players) {
       if(dessert.name==='巧克力') { box(foodGroup,[.36,.16,.28],[0,.13,0],color); }
       else if(dessert.name==='鯛魚燒') { sphere(foodGroup,.2,[0,.13,0],color,[1.2,.5,.7]); }
       else { sphere(foodGroup,.2,[0,.13,0],color,[1.3,.25,.55]); }
+      const earned=p.desserts.reduce((sum,item)=>sum+Number(item.score||0),0);
+      const retained=earned>0?Math.max(.35,Math.min(1,Number(p.score||0)/earned)):1;
+      foodGroup.scale.setScalar(retained);
       foodGroup.userData.slotIndex=slot;
     }
   });
@@ -293,13 +335,215 @@ function updateState(state) {
   const loading=document.querySelector('#three-loading'); if(loading) loading.remove();
 }
 
+
+// ---------------------------------------------------------------------------
+// V3.0 character and event performances. Camera work is intentionally left
+// unchanged for V4.0. All animations are procedural and use the existing rigs.
+// ---------------------------------------------------------------------------
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const easeInOut = (t) => t < .5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const activeFx = new Set();
+let alarmPulseUntil = 0;
+
+function setMood(cat, mood) {
+  if(!cat?.userData?.faceMaterial) return;
+  if(cat.userData.mood===mood) return;
+  const old=cat.userData.faceMaterial.map;
+  const texture=createFaceTexture(cat.userData.kind,cat.userData.manager,mood);
+  cat.userData.faceMaterial.map=texture; cat.userData.faceMaterial.needsUpdate=true;
+  cat.userData.mood=mood;
+  if(old) old.dispose();
+}
+function tileSlot(tileIndex, playerIndex, players) {
+  const pos=getTileSlotPosition(tileIndex,playerIndex,players||[]);
+  if(players && !players.some(p=>p.pos===tileIndex && p.id===playerIndex)) {
+    const off=[[-.48,.02],[.48,.02],[0,-.42]][playerIndex%3];
+    pos.x=tilePositions[tileIndex].x+off[0]; pos.z=tilePositions[tileIndex].z+off[1];
+  }
+  return pos;
+}
+function animateCatMove(cat, from, to, steps, playerIndex, players) {
+  const count=Math.max(1,to-from);
+  const total=steps===1?520:steps===2?620:760;
+  const segment=total/count;
+  const targetFor=(pos)=>tileSlot(pos,playerIndex,players);
+  let chain=Promise.resolve();
+  for(let pos=from+1;pos<=to;pos++) {
+    const destination=targetFor(pos);
+    chain=chain.then(()=>new Promise(resolve=>{
+      const origin=cat.position.clone(); const began=performance.now();
+      const duration=segment;
+      const hop=steps===1?.28:steps===2?.2:.52;
+      const tick=(now)=>{
+        const t=clamp01((now-began)/duration), e=easeInOut(t);
+        cat.position.lerpVectors(origin,destination,e);
+        cat.position.y+=Math.sin(t*Math.PI)*hop;
+        cat.rotation.x=(steps===3?-.22:-.08)*Math.sin(t*Math.PI);
+        cat.rotation.z=.08*Math.sin(t*Math.PI*2);
+        (cat.userData.frontPaws||[]).forEach((paw,i)=>{paw.rotation.z=(i===0?1:-1)*(steps===3?.62:.2)*Math.sin(t*Math.PI);});
+        if(t<1) requestAnimationFrame(tick); else {cat.position.copy(destination);cat.rotation.set(0,0,0);(cat.userData.frontPaws||[]).forEach(paw=>paw.rotation.set(0,0,0));resolve();}
+      }; requestAnimationFrame(tick);
+    }));
+  }
+  return chain;
+}
+function makeConfetti(at, amount=18) {
+  const group=new THREE.Group(); group.position.copy(at); scene.add(group);
+  const colors=['#f4a261','#f6d365','#e76f51','#8abf9d','#8bb7df','#d69ac7'];
+  for(let i=0;i<amount;i++) {
+    const piece=new THREE.Mesh(new THREE.BoxGeometry(.07,.12,.025),mat(colors[i%colors.length],.55));
+    piece.position.set((Math.random()-.5)*1.2,.35+Math.random()*.6,(Math.random()-.5)*.8);
+    piece.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3); piece.userData.velocity=new THREE.Vector3((Math.random()-.5)*1.8,1+Math.random()*1.6,(Math.random()-.5)*1.8); group.add(piece);
+  }
+  const began=performance.now(); activeFx.add({update(now){const t=(now-began)/1150;group.children.forEach(p=>{p.position.addScaledVector(p.userData.velocity,.016);p.userData.velocity.y-=.035;p.rotation.x+=.09;p.rotation.y+=.12;});if(t>=1){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});return false;}return true;}});
+}
+function makePenaltySprite(cat, lost) {
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=160;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#d94343'; ctx.beginPath(); ctx.roundRect(8,8,496,144,34); ctx.fill();
+  ctx.strokeStyle='#fff0e8'; ctx.lineWidth=8; ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='bold 76px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(`-${Number(lost).toFixed(2).replace(/\.?0+$/,'')} 分！`,256,82);
+  const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
+  const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+  sprite.position.set(cat.position.x,cat.position.y+2.8,cat.position.z); sprite.scale.set(.775,.24,1); scene.add(sprite);
+  const began=performance.now();
+  activeFx.add({update(now){const t=clamp01((now-began)/1200);const pop=clamp01((now-began)/200);const scale=pop<.5?.5+1.2*pop:1.1-.2*(pop-.5);sprite.scale.set(1.55*scale,.48*scale,1);sprite.position.y=cat.position.y+2.8+1.5*t;if(t>.667)sprite.material.opacity=1-(t-.667)/.333;if(t>=1){scene.remove(sprite);texture.dispose();sprite.material.dispose();return false;}return true;}});
+}
+function makePlateSmoke(playerIndex) {
+  const plate=plateGroups[playerIndex]; if(!plate)return;
+  const smoke=new THREE.Group(); smoke.position.copy(plate.position); smoke.position.y+=.35; scene.add(smoke);
+  const puffs=[];
+  for(let i=0;i<6;i++) {
+    const material=new THREE.MeshStandardMaterial({color:'#b9aaa0',transparent:true,opacity:.48,roughness:1});
+    const puff=new THREE.Mesh(new THREE.SphereGeometry(.11+Math.random()*.06,10,8),material);
+    puff.position.set((Math.random()-.5)*.8,.1+Math.random()*.15,(Math.random()-.5)*.35); smoke.add(puff); puffs.push(puff);
+  }
+  const began=performance.now();
+  activeFx.add({update(now){const t=clamp01((now-began)/1000);puffs.forEach((p,i)=>{p.position.y+=.012+(i%3)*.003;p.scale.multiplyScalar(1.006);p.material.opacity=.48*(1-t);});if(t>=1){scene.remove(smoke);smoke.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});return false;}return true;}});
+}
+
+function makeMouse(origin) {
+  const mouse=new THREE.Group();
+  const fur=mat('#8c7770'); sphere(mouse,.13,[0,.12,0],fur,[1.35,.75,.8],14);
+  sphere(mouse,.085,[.13,.2,.01],fur,[1,.9,.8],12);
+  for(const x of [-.02,.22]) sphere(mouse,.055,[x,.29,.0],mat('#b98d91'),[1,.65,1],10);
+  sphere(mouse,.025,[.2,.22,.08],dark,[1,1,1],8);
+  const tail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.14,.12,0),new THREE.Vector3(-.28,.18,0),new THREE.Vector3(-.4,.12,.02)]),10,.018,6,false),mat('#bd8d8a)); mouse.add(tail);
+  mouse.position.copy(origin); scene.add(mouse); return mouse;
+}
+async function playBoxSearch(playerIndex, state) {
+  const player=state.players[playerIndex], cat=playerCats[playerIndex], tile=tilePositions[player.pos];
+  if(!cat||!tile)return;
+  setMood(cat,'smug');
+  const carton=new THREE.Group(); carton.position.set(tile.x,.22,tile.z);
+  const cardboard=mat('#b98b62');
+  const back=box(carton,[.82,.62,.08],[0,.31,-.25],cardboard);
+  const side1=box(carton,[.08,.62,.55],[-.37,.31,0],cardboard);
+  const side2=box(carton,[.08,.62,.55],[.37,.31,0],cardboard);
+  const flap=box(carton,[.9,.06,.42],[0,.65,.22],mat('#d2a77c')); scene.add(carton);
+  const cloud=new THREE.Group(); cloud.position.set(tile.x,.0,tile.z-.15); scene.add(cloud);
+  for(let i=0;i<5;i++) sphere(cloud,.2,[ (i-2)*.17,1.45+(i%2)*.06,0],mat('#aeb1b5'),[1.2,.7,.8],12);
+  const rain=[];
+  for(let i=0;i<4;i++){const drop=sphere(cloud,.045,[(i-1.5)*.22,1.05,0],mat('#8fc6df'),[.65,1.7,.65],10);rain.push(drop);}
+  const mouse=makeMouse(new THREE.Vector3(tile.x,tile.y+.1,tile.z+.3));
+  const began=performance.now();
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/1350);cat.position.y=.11+Math.sin(t*Math.PI*5)*.07;cat.rotation.z=Math.sin(t*Math.PI*8)*.05;flap.rotation.x=-.35-Math.sin(t*Math.PI)*.45;cloud.position.y=.08*Math.sin(t*8);rain.forEach((drop,i)=>{drop.position.y=1.05-((t*2.8+i*.23)%1)*.65;});mouse.position.x=tile.x+(.1+1.8*easeInOut(clamp01((t-.35)/.55)));mouse.position.z=tile.z+.3+Math.sin(t*12)*.12;mouse.rotation.y=t*9;if(t>=1){cat.position.y=.11;cat.rotation.set(0,0,0);resolve();}else requestAnimationFrame(tick);};requestAnimationFrame(tick);});
+  setMood(cat,'sad'); await sleep(300);
+  scene.remove(carton,cloud,mouse);
+  carton.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  cloud.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  mouse.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  setMood(cat,'idle');
+}
+async function playHide(playerIndex) {
+  const cat=playerCats[playerIndex]; if(!cat)return;
+  setMood(cat,'scared');
+  const hideBox=new THREE.Group();
+  const cardboard=mat('#bd9067');
+  box(hideBox,[.86,.68,.72],[0,.35,0],cardboard);
+  box(hideBox,[.92,.07,.35],[0,.72,-.2],mat('#d4aa7c')).rotation.x=-.3;
+  box(hideBox,[.1,.68,.74],[-.42,.35,0],cardboard);
+  hideBox.position.set(cat.position.x,.1,cat.position.z); scene.add(hideBox);
+  const original=cat.scale.clone(); const began=performance.now();
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/900);cat.scale.copy(original).multiplyScalar(t<.25?1-t*.9: .78);cat.position.x=hideBox.position.x+Math.sin(t*48)*.035;cat.position.z=hideBox.position.z+Math.cos(t*44)*.025;if(t>=1)resolve();else requestAnimationFrame(tick);};requestAnimationFrame(tick);});
+  cat.scale.copy(original);cat.position.y=.11;scene.remove(hideBox);hideBox.traverse(o=>{if(o.geometry)o.geometry.dispose();});setMood(cat,'idle');
+}
+async function playManagerAttack(playerIndex, lost, state) {
+  const cat=playerCats[playerIndex]; if(!cat)return;
+  setMood(cat,'sad'); setMood(managerCat,'angry');
+  const start=managerCat.position.clone(); const target=new THREE.Vector3(cat.position.x-.7,.11,cat.position.z-.85);
+  const began=performance.now();
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/420);managerCat.position.lerpVectors(start,target,easeInOut(t));managerCat.rotation.y=-.25+Math.sin(t*Math.PI)*.5;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+  const catStart=cat.position.clone(); const hitStart=performance.now();
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-hitStart)/390);cat.position.y=catStart.y+Math.abs(Math.sin(t*Math.PI*4))*.2;cat.rotation.z=Math.sin(t*Math.PI*4)*.16;managerCat.rotation.z=Math.sin(t*Math.PI*5)*.18;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+  cat.position.copy(catStart);cat.rotation.set(0,0,0);managerCat.rotation.set(0,0,0);
+  if(Number(lost)>0){makePenaltySprite(cat,lost);makePlateSmoke(playerIndex);} await sleep(220); setMood(cat,'idle'); setMood(managerCat,'idle');
+  const retreat=managerCat.position.clone(), home=new THREE.Vector3(-5.7,0,-5.4), t0=performance.now();
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-t0)/360);managerCat.position.lerpVectors(retreat,home,easeInOut(t));if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+}
+async function playAlarmIntro() {
+  host.closest('.kitchen-scene')?.classList.add('alarm-active');
+  alarmPulseUntil=performance.now()+2200;
+  setMood(managerCat,'angry');
+  managerCat.position.set(-7,0,-6.1);
+  const began=performance.now(), from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/720);managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.rotation.y=Math.sin(t*Math.PI*3)*.3;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+  managerCat.rotation.y=0;
+  for(let i=0;i<3;i++){managerCat.rotation.y=.45;await sleep(130);managerCat.rotation.y=-.45;await sleep(130);}
+  managerCat.rotation.y=0; setMood(managerCat,'idle');
+  await sleep(180);
+  host.closest('.kitchen-scene')?.classList.remove('alarm-active');
+}
+async function playTake(playerIndex) {
+  const cat=playerCats[playerIndex]; if(!cat)return;
+  setMood(cat,'smug'); const origin=cat.position.clone();
+  const began=performance.now();
+  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/520);cat.position.y=origin.y+Math.sin(t*Math.PI)*.48;cat.rotation.z=Math.sin(t*Math.PI*2)*.12;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+  cat.position.copy(origin);cat.rotation.set(0,0,0);makeConfetti(cat.position.clone().add(new THREE.Vector3(0,1.5,0)),22);setMood(cat,'idle');
+}
+async function playPenaltyBatch(penalties, state) {
+  for(let i=0;i<penalties.length;i++) {
+    const item=penalties[i];
+    await playManagerAttack(item.playerIndex,item.lost,state);
+    if(i<penalties.length-1) await sleep(800);
+  }
+}
+async function playStart(state) {
+  const doorStart=new THREE.Vector3(-8.7,.11,-5.7);
+  for(let i=0;i<playerCats.length;i++) {
+    const cat=playerCats[i]; const destination=tileSlot(1,i,state.players);
+    cat.position.copy(doorStart); cat.position.x-=i*.32; cat.rotation.x=-.12; setMood(cat,'scared');
+    const origin=cat.position.clone(), began=performance.now();
+    await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/650);cat.position.lerpVectors(origin,destination,easeInOut(t));cat.position.y+=Math.sin(t*Math.PI)*.12;cat.rotation.z=Math.sin(t*Math.PI*4)*.035;if(t<1)requestAnimationFrame(tick);else{cat.position.copy(destination);cat.rotation.set(0,0,0);resolve();}};requestAnimationFrame(tick);});
+    setMood(cat,'hungry'); if(i<playerCats.length-1)await sleep(160);
+  }
+}
+
+async function playFinish() {
+  const promises=playerCats.map(async(cat,i)=>{
+    setMood(cat,'smug'); const origin=cat.position.clone(); const destination=new THREE.Vector3(-8.5+i*.65,.11,-5.65);
+    const began=performance.now();
+    await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/1100);cat.position.lerpVectors(origin,destination,easeInOut(t));cat.position.y+=Math.sin(t*Math.PI*4)*.13;cat.rotation.y=-.35;cat.rotation.z=Math.sin(t*Math.PI*7)*.08;(cat.userData.frontPaws||[]).forEach(paw=>{paw.rotation.x=.55*Math.sin(t*Math.PI*5);});if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+    cat.position.copy(destination);cat.rotation.set(0,0,0);(cat.userData.frontPaws||[]).forEach(paw=>paw.rotation.set(0,0,0));setMood(cat,'idle');
+  });
+  await Promise.all(promises);
+}
+
+function updateEffects(now) {
+  for(const fx of [...activeFx]) if(!fx.update(now)) activeFx.delete(fx);
+  if(now<alarmPulseUntil) { const pulse=.5+.5*Math.sin(now*.018);alarmLight.intensity=12*pulse;sirenGroup.rotation.y+=.08;sirenBulb.material.emissive=new THREE.Color('#ff2929');sirenBulb.material.emissiveIntensity=.7+pulse; }
+  else {alarmLight.intensity=0;sirenGroup.rotation.y+=.008;}
+}
+
 function resize() {
   const width=host.clientWidth || 900, height=host.clientHeight || 430;
   camera.aspect=width/height; camera.updateProjectionMatrix(); renderer.setSize(width,height,false);
 }
 const resizeObserver=new ResizeObserver(resize); resizeObserver.observe(host); resize();
 window.addEventListener('resize',resize);
-function animate() { requestAnimationFrame(animate); renderer.render(scene,camera); }
+function animate(now=0) { requestAnimationFrame(animate); updateEffects(now); renderer.render(scene,camera); }
 animate();
-window.TreatHeist3D={updateState,getTileSlotPosition};
+window.TreatHeist3D={updateState,getTileSlotPosition,playStart,playMove:async(playerIndex,from,to,steps,state)=>{const cat=playerCats[playerIndex];if(cat)await animateCatMove(cat,tileSlot(from,playerIndex,state.players),tileSlot(to,playerIndex,state.players),steps,playerIndex,state.players);},playTake,playHide,playManagerAttack,playPenaltyBatch,playAlarmIntro,playBoxSearch,playFinish};
 if(window.treatHeistState) updateState(window.treatHeistState);

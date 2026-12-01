@@ -75,7 +75,15 @@ function promptDessert(){
     {label:"忍住，先不拿",onClick:()=>submitDessert(false)}
   ]});
 }
-async function submitDessert(take){hideModal();setBusy(true);try{const data=await api("/api/dessert",{take});gameState=data.state;render();}catch(e){setBusy(false);showToast(e.message);}}
+async function submitDessert(take){
+  const playerIndex=gameState?.current_index ?? 0;
+  hideModal();setBusy(true);
+  try{
+    const data=await api("/api/dessert",{take});gameState=data.state;
+    if(take && window.TreatHeist3D) await window.TreatHeist3D.playTake(playerIndex);
+    render();
+  }catch(e){setBusy(false);showToast(e.message);}
+}
 function promptAlarm(){
   const pending=gameState.pending_alarm;if(!pending||!pending.length)return;
   const target=pending[0];const p=gameState.players[target.player_id];
@@ -84,7 +92,23 @@ function promptAlarm(){
     {label:"😿 不使用，接受風險",onClick:()=>submitAlarm(false)}
   ]});
 }
-async function submitAlarm(useHide){hideModal();setBusy(true);try{const data=await api("/api/alarm/decision",{use_hide:useHide});gameState=data.state;render();}catch(e){setBusy(false);showToast(e.message);}}
+async function submitAlarm(useHide){
+  const pending=gameState?.pending_alarm?.[0];
+  const playerIndex=pending?.player_id ?? 0;
+  const oldScore=gameState?.players?.[playerIndex]?.score ?? 0;
+  hideModal();setBusy(true);
+  try{
+    const data=await api("/api/alarm/decision",{use_hide:useHide});gameState=data.state;
+    if(window.TreatHeist3D){
+      if(useHide) await window.TreatHeist3D.playHide(playerIndex);
+      else {
+        const newScore=gameState.players[playerIndex]?.score ?? oldScore;
+        await window.TreatHeist3D.playManagerAttack(playerIndex,Math.max(0,oldScore-newScore),gameState);
+      }
+    }
+    render();
+  }catch(e){setBusy(false);showToast(e.message);}
+}
 function showFinish(){
   $("#modal").classList.add("hidden");const winners=gameState.winners;
   $("#winner-text").textContent=winners.length>1?`恭喜 ${winners.join("、")} 並列冠軍！`:`恭喜 ${winners[0]} 成為偷點心大王！`;
@@ -95,12 +119,36 @@ function showFinish(){
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function startGame(){
   const names=[0,1,2].map(i=>$(`#name-${i}`).value.trim());
-  setBusy(true);try{const data=await api("/api/new-game",{names});gameState=data.state;$("#setup-screen").classList.add("hidden");$("#game-screen").classList.remove("hidden");$("#finish-screen").classList.add("hidden");render();}catch(e){showToast(e.message);setBusy(false);}
+  setBusy(true);
+  try{
+    const data=await api("/api/new-game",{names});gameState=data.state;
+    $("#setup-screen").classList.add("hidden");$("#game-screen").classList.remove("hidden");$("#finish-screen").classList.add("hidden");
+    if(window.TreatHeist3D){window.TreatHeist3D.updateState(gameState);await window.TreatHeist3D.playStart(gameState);}
+    render();
+  }catch(e){if(gameState)render();setBusy(false);showToast(e.message);}
 }
 async function roll(){
   if(busy||!gameState||gameState.phase!=="ready")return;
+  const before=gameState;
+  const playerIndex=before.current_index;
+  const oldPos=before.players[playerIndex].pos;
+  const oldScores=before.players.map(p=>Number(p.score));
   setBusy(true);const dice=$("#dice-face");dice.classList.remove("rolling");void dice.offsetWidth;dice.classList.add("rolling");
-  try{const data=await api("/api/roll");gameState=data.state;render();}catch(e){setBusy(false);showToast(e.message);}
+  try{
+    const data=await api("/api/roll");gameState=data.state;
+    const moved=gameState.players[playerIndex];
+    const landed=gameState.board[moved.pos];
+    if(window.TreatHeist3D){
+      await window.TreatHeist3D.playMove(playerIndex,oldPos,moved.pos,gameState.last_roll,gameState);
+      if(landed?.type==="alarm") await window.TreatHeist3D.playAlarmIntro();
+      const penalties=gameState.players.map((p,i)=>({playerIndex:i,lost:Math.max(0,oldScores[i]-Number(p.score))}))
+        .filter(item=>item.lost>0 || (landed?.type==="alarm" && before.players[item.playerIndex].hide_cards===0 && gameState.players[item.playerIndex].pos<=8 && gameState.players[item.playerIndex].score===0));
+      if(penalties.length) await window.TreatHeist3D.playPenaltyBatch(penalties,gameState);
+      if(landed?.type==="box") await window.TreatHeist3D.playBoxSearch(playerIndex,gameState);
+      if(gameState.game_over) await window.TreatHeist3D.playFinish();
+    }
+    render();
+  }catch(e){if(gameState)render();setBusy(false);showToast(e.message);}
 }
 function resetToSetup(){gameState=null;$("#finish-screen").classList.add("hidden");$("#game-screen").classList.add("hidden");$("#setup-screen").classList.remove("hidden");}
 $("#start-btn").addEventListener("click",startGame);
