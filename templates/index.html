@@ -43,14 +43,18 @@
 
       <div class="kitchen-scene">
         <div class="scene-label"><span>✦</span> 廚房備料桌 <span>✦</span></div>
-        <div class="kitchen-backdrop">
+        <div class="kitchen-backdrop" aria-hidden="true">
           <div class="shelf"><span>☕</span><span>🫖</span><span>🥛</span><span>🍯</span></div>
           <div class="fridge"><div class="fridge-top">FRESH</div><div class="fridge-handle"></div><div class="fridge-note">今日甜點<br>請勿偷吃！</div></div>
           <div class="oven"><div class="oven-knobs">●　●　●</div><div class="oven-window">♨</div></div>
           <div class="door"><div class="door-sign">店長專用</div><div class="door-knob"></div></div>
           <div class="counter-shadow"></div>
         </div>
-        <div class="board-wrap">
+        <div id="three-scene" class="three-scene" aria-label="3D 咖啡廳後廚與十五格遊戲棋盤">
+          <div class="three-scene-hud"><span>✦ 3D 後廚場景</span><span>備料桌・甜點路線・貓咪小隊</span></div>
+          <div id="three-loading" class="three-loading">正在準備貓咪的後廚秘密基地…</div>
+        </div>
+        <div class="board-wrap" id="board-fallback">
           <div class="board-topline"><span>START</span><span>15 格冒險路線</span><span>FINISH</span></div>
           <div id="board" class="board-grid" aria-label="十五格遊戲地圖"></div>
           <div class="danger-line"><span>⚠ 店長警戒區：第 1–8 格</span><span>安全區：第 9–15 格</span></div>
@@ -85,5 +89,6 @@
 
   <div id="toast" class="toast hidden"></div>
   <script src="{{ url_for('static', filename='game.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
 </body>
 </html>

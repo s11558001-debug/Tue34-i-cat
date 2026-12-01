@@ -61,6 +61,8 @@ function render() {
   if(current){$("#turn-name").textContent=current.name;$("#turn-cat").textContent=CAT_EMOJI[current.color];$("#turn-hint").textContent=current.finished?"已抵達終點":"準備好偷點心了嗎？";}else{$("#turn-name").textContent="任務完成";$("#turn-hint").textContent="所有貓咪都回家了！";}
   $("#dice-face").innerHTML=gameState.last_roll?`<span>${gameState.last_roll}</span>`:"<span>?</span>";
   renderBoard();renderPlayers();renderPlates();
+  window.treatHeistState=gameState;
+  if(window.TreatHeist3D) window.TreatHeist3D.updateState(gameState);
   setBusy(false);
   if(gameState.phase==="dessert_choice")promptDessert();
   if(gameState.phase==="alarm_choice")promptAlarm();
