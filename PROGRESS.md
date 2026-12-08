@@ -59,3 +59,56 @@
 ## 階段狀態
 
 **V3.0 動畫及互動演出階段已完成程式修改與可執行的靜態測試。** 本階段到此停止，不自動進入第四階段，等待使用者指示。
+
+---
+
+## 2026-12-08：3D 完全未載入問題修正
+
+### 找到的原因
+
+- `static/scene3d.js` 的第一行直接從 `https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js` 匯入 Three.js。
+- 瀏覽器無法連到該 CDN 時，ES Module 在初始化前就會失敗，後續場景建立程式完全不會執行。
+- 原本頁面沒有獨立的本機場景備援，因此只會留下空的 3D 容器／2D 畫面。
+- 本次執行環境實測 CDN DNS 解析失敗（`curl: (6) Could not resolve host: cdn.jsdelivr.net`）。
+
+### 本次修改
+
+- 新增 `static/scene3d-fallback.js`：不依賴 Three.js、CDN 或 WebGL，直接在本機建立 CSS 3D 廚房、立體備料桌、15 格立體棋盤、三隻貓咪模型、店長模型及甜點道具。
+- 備援場景提供 `window.TreatHeist3D` 相容介面，接收遊戲狀態並播放移動、跳躍、躲藏、警報、扣分及結尾演出，避免原本遊戲程式因 3D 模組載入失敗而中斷。
+- `templates/index.html` 先載入本機備援，再載入原 Three.js 模組；原模組載入成功時使用原 WebGL 場景，載入失敗時保留本機 CSS 3D 場景。
+- `static/style.css` 新增本機 CSS 3D 場景、15 格棋盤、立體道具與角色動態樣式，並在外部模組失敗時顯示備援提示。
+
+### 本次實際測試
+
+- `node --check static/scene3d-fallback.js`：通過。
+- `node --check static/game.js`：通過。
+- `node --check static/scene3d.js`：通過（僅檢查語法，不代表 CDN 可載入）。
+- `python -m py_compile app.py game_logic.py tests/test_game.py`：通過。
+- `python -m unittest discover -s tests -v`：12 項中 7 項規則測試通過；5 項 Flask API 測試因環境未安裝 Flask 而跳過。
+- CDN 連線測試：失敗，DNS 無法解析 jsDelivr；這也驗證了原版 3D 完全沒有載入的主要風險。
+- Chromium 本機畫面截圖測試在執行環境逾時，故不宣稱已完成瀏覽器視覺驗收。仍需在使用者 Windows Chrome 開啟專案確認畫面。
+
+### 尚待驗收
+
+- Windows Chrome 的 CSS 3D 備援場景實際顯示與互動。
+- 能連上 jsDelivr 時，原 Three.js WebGL 場景是否正常啟動。
+- Flask API 與完整遊戲端到端測試（目前環境未安裝 Flask）。
+
+
+## V3.2 緊急修正：3D 主畫面載入與棋盤重做
+
+依使用者實際截圖，確認舊版畫面中央仍停留在載入文字，且真正顯示的是下方 HTML 平面棋盤。V3.2 將修正方向改為「本機 3D 場景優先」，不再讓遊戲畫面依賴 jsDelivr Three.js 模組成功載入。
+
+- [x] `scene3d-fallback.js` 改為頁面預設場景，啟動時立即建立廚房、桌面、3D 透視棋盤、三隻角色與店長。
+- [x] `index.html` 移除預設的外部 Three.js module 載入，避免 CDN / WebGL 錯誤阻斷主要畫面。
+- [x] 隱藏舊的 2D HTML 棋盤與裝飾性平面廚房背景，避免使用者看到舊地圖。
+- [x] 擴大桌面與 15 格棋盤，增加透視角度、厚度陰影、立體角色尺寸。
+- [x] 保留遊戲規則、Flask API、操作流程及 CSS 3D 動畫介面。
+
+### V3.2 測試紀錄
+
+- `node --check static/game.js`：通過。
+- `node --check static/scene3d-fallback.js`：通過。
+- `python -m py_compile app.py game_logic.py tests/test_game.py`：通過。
+- `python -m unittest discover -s tests -v`：7 項遊戲規則測試通過；5 項 Flask API 測試因環境未安裝 Flask 而跳過（`OK (skipped=5)`）。
+- 本環境未宣稱已完成 Windows Chrome 實機畫面驗收。

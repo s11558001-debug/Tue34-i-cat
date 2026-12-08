@@ -18,3 +18,77 @@
 .kitchen-scene.alarm-active .three-scene{animation:alarmGlow .34s ease-in-out infinite alternate;border-color:#e46a60;box-shadow:inset 0 0 42px #d9483d55,0 0 22px #d9483d44}
 .kitchen-scene.alarm-active .scene-label{color:#b94d45}
 @keyframes alarmGlow{from{filter:saturate(1)}to{filter:saturate(1.45) brightness(1.04)}}
+
+/* Self-contained CSS 3D fallback: no CDN, WebGL or external module required. */
+.css3d-world{position:absolute;inset:0;overflow:hidden;perspective:1050px;background:radial-gradient(ellipse at 50% 40%,#fff0d5 0,#d8b18f 78%);isolation:isolate}
+.css3d-room{position:absolute;inset:0;transform-style:preserve-3d;transform:scale(.94) rotateX(0deg)}
+.room-wall{position:absolute;left:5%;right:5%;top:0;height:52%;background:linear-gradient(135deg,#f8e4ca,#d7b18f);border-bottom:10px solid #a87958;box-shadow:inset 0 -20px 30px #8d634322;transform:translateZ(-100px)}
+.back-wall:before{content:'';position:absolute;inset:12% 5% 8%;background:repeating-linear-gradient(90deg,transparent 0 79px,#d1a987 80px 82px),repeating-linear-gradient(0deg,transparent 0 58px,#d1a987 59px 61px);opacity:.38}
+.wall-shelf{position:absolute;top:28%;left:34%;display:flex;gap:18px;padding:8px 24px;background:linear-gradient(#c28c62,#8d5b3c);border:5px solid #e5bd91;box-shadow:0 12px 14px #59351e55;transform:translateZ(18px) rotateX(-3deg);font-size:24px}
+.room-sign{position:absolute;right:8%;top:14%;font-size:10px;letter-spacing:3px;color:#8c654b;font-weight:900}
+.room-floor{position:absolute;left:-5%;right:-5%;bottom:-38%;height:75%;background:repeating-linear-gradient(0deg,#d4ad89 0 46px,#c99e79 47px 49px),repeating-linear-gradient(90deg,transparent 0 65px,#c99e79 66px 68px);transform:rotateX(68deg) translateZ(-30px);transform-origin:top;box-shadow:inset 0 25px 45px #78513744}
+.kitchen-unit{position:absolute;top:25%;height:30%;width:12%;background:linear-gradient(90deg,#f6ead6,#d4c1a8 65%,#a88b70);border:5px solid #fff0d9;box-shadow:12px 15px 15px #5b392b55;transform:translateZ(40px) rotateY(-8deg);border-radius:7px}
+.fridge-3d{left:8%}.oven-3d{right:9%;top:30%;height:25%;width:15%;background:linear-gradient(90deg,#75685e,#b6a392,#55483e)}
+.unit-top{height:20%;background:linear-gradient(#fff8e8,#c6a889);text-align:center;font-size:9px;letter-spacing:2px;font-weight:900;padding-top:4px;color:#87634b}
+.unit-door{position:absolute;inset:22% 9% 7%;border:3px solid #d1b99b;background:linear-gradient(110deg,#f5ead9,#c8b49b);box-shadow:inset 5px 0 8px #fff8;display:grid;place-items:center;text-align:center;font-size:9px;color:#8b654b}
+.unit-door:after{content:'';position:absolute;right:7%;top:42%;height:35%;width:4px;border-radius:4px;background:#8e7762}
+.oven-glass{position:absolute;inset:26% 8% 24%;border:6px solid #c5b4a2;background:radial-gradient(#d9c7a7,#393b3a 65%);display:grid;place-items:center;color:#ffca84;font-size:30px;box-shadow:inset 0 0 16px #000}
+.oven-controls{position:absolute;bottom:4%;width:100%;text-align:center;color:#f4dfc4;font-size:12px}
+.kitchen-door-3d{position:absolute;top:16%;right:31%;width:12%;height:39%;background:linear-gradient(90deg,#8a583a,#c18b5d,#75472f);border:7px solid #e5bf95;box-shadow:8px 14px 15px #58351e66;transform:translateZ(20px) rotateY(4deg);display:grid;place-items:center;color:#fff0d7;font-size:9px;font-weight:900}
+.kitchen-door-3d i{position:absolute;right:12%;top:52%;width:8px;height:8px;border-radius:50%;background:#e9c77b;box-shadow:0 0 4px #5b301b}
+.worktable-3d{position:absolute;left:18%;right:18%;bottom:1%;height:28%;transform:translateZ(85px);transform-style:preserve-3d}
+.table-top-3d{position:absolute;inset:0 0 22%;border:8px solid #f1c99d;border-radius:12px;background:linear-gradient(145deg,#e8bd8d,#b77d52);box-shadow:0 18px 25px #55301f88,inset 0 4px 0 #ffe1b7;transform:rotateX(5deg)}
+.table-top-3d span{position:absolute;top:8px;left:0;right:0;text-align:center;font-size:9px;color:#855537;font-weight:900;letter-spacing:2px}
+.table-leg{position:absolute;top:70%;height:48%;width:5%;background:linear-gradient(90deg,#805137,#c28a5e,#70442c);transform:translateZ(-5px)}.leg-a{left:5%}.leg-b{right:5%}.leg-c{left:28%;transform:translateZ(-35px)}.leg-d{right:28%;transform:translateZ(-35px)}
+.board-3d-wrap{position:absolute;left:25%;right:25%;top:31%;height:42%;transform:translateZ(115px);perspective:800px;pointer-events:none}
+.board-3d{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);gap:5px;padding:8px;background:linear-gradient(145deg,#98613e,#d49a69);border:7px solid #f3d1a9;border-radius:12px;box-shadow:0 16px 20px #57351f77,inset 0 2px 0 #ffe5c5;transform:rotateX(34deg) rotateZ(-3deg);transform-style:preserve-3d}
+.tile-3d{position:relative;min-width:0;border-radius:5px;background:linear-gradient(145deg,#fff4dc,#d9b68d);border:2px solid #f9e2c2;box-shadow:0 5px 0 #966444,0 8px 8px #50301f55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;color:#704a32;transform:translateZ(7px);transform-style:preserve-3d;font-size:clamp(6px,.8vw,10px)}
+.tile-3d:before{content:'';position:absolute;left:3px;right:3px;bottom:-7px;height:7px;background:#9d6b48;transform:skewX(-35deg);border-radius:0 0 3px 3px}.tile-3d small{font-size:7px;opacity:.65}.tile-3d strong{font-size:clamp(12px,1.5vw,20px);line-height:1.15}.tile-3d span{font-size:clamp(6px,.7vw,9px);font-weight:900;white-space:nowrap}.tile-3d.alarm{background:linear-gradient(145deg,#ffd2c5,#d77e72)}.tile-3d.box{background:linear-gradient(145deg,#e4c49d,#b58b62)}.tile-3d.finish,.tile-3d.start{background:linear-gradient(145deg,#e1efc9,#8fb27c)}
+.tile-pawns{position:absolute;left:0;right:0;bottom:1px;display:flex;justify-content:center;gap:1px}.pawn-3d{font-style:normal;font-size:10px;filter:drop-shadow(0 2px 1px #39251b99)}
+.cat-figurines{position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none}.cat-3d{position:absolute;left:calc(50% + var(--cat-x, -40%));top:calc(31% + var(--cat-z, 7%));width:42px;height:65px;transform:translate(-50%,-50%) translateZ(180px);transform-style:preserve-3d;transition:left .55s ease,top .55s ease;filter:drop-shadow(0 8px 4px #50301f55)}
+.cat-shadow{position:absolute;bottom:0;left:4px;width:34px;height:12px;border-radius:50%;background:#4b302455;transform:rotateX(65deg)}.cat-stand{position:absolute;bottom:0;left:5px;width:32px;height:9px;border-radius:50%;background:linear-gradient(#ffe4b8,#a56c42);border:2px solid #fff0d7;transform:rotateX(65deg)}
+.cat-body{position:absolute;bottom:9px;left:8px;width:26px;height:30px;border-radius:48% 48% 42% 42%;background:linear-gradient(110deg,#fff0d4,#d9a06b 70%);box-shadow:inset -4px -3px 0 #85583a55;transform:translateZ(5px)}.cat-head{position:absolute;top:5px;left:5px;width:32px;height:31px;border-radius:48%;background:radial-gradient(circle at 35% 25%,#fff2d9,#d9a06b 78%);border:1px solid #9d704d;box-shadow:inset -3px -3px 0 #75472c33;transform:translateZ(12px)}.cat-head b{position:absolute;inset:0;display:grid;place-items:center;font-size:0}
+.cat-ear{position:absolute;top:-7px;width:12px;height:16px;background:#d49a67;clip-path:polygon(50% 0,100% 100%,0 100%);border:1px solid #8d6040}.ear-l{left:0;transform:rotate(-15deg)}.ear-r{right:0;transform:rotate(15deg)}.cat-eyes{position:absolute;top:12px;left:4px;font-size:7px;color:#3c3028;letter-spacing:1px}.cat-nose{position:absolute;top:18px;left:14px;font-size:5px;color:#b85e67}.cat-whiskers{position:absolute;top:18px;left:-7px;width:44px;text-align:center;font-size:8px;color:#5f4a3d}
+.cat-3d.tabby .cat-body,.cat-3d.tabby .cat-head{background:repeating-linear-gradient(110deg,#4c4b4a 0 5px,#85817a 6px 9px)}.cat-3d.calico .cat-body,.cat-3d.calico .cat-head{background:radial-gradient(circle at 25% 25%,#d4773e 0 20%,transparent 22%),radial-gradient(circle at 80% 65%,#333 0 18%,transparent 20%),#f6e8d2}.cat-3d.orange .cat-body,.cat-3d.orange .cat-head{background:linear-gradient(110deg,#ffd18e,#d87b39)}.cat-3d label{position:absolute;top:-10px;left:-20px;width:82px;text-align:center;font-size:8px;font-weight:900;color:#63432f;text-shadow:0 1px white}
+.cat-3d.jumping,.cat-3d.pouncing,.cat-3d.celebrating{animation:cat-hop .55s ease-in-out infinite}.cat-3d.walking{animation:cat-walk .28s ease-in-out infinite alternate}.cat-3d.sneaking{animation:cat-sneak .35s ease-in-out infinite alternate}.cat-3d.hiding{opacity:.3;transform:translate(-50%,-50%) translateZ(180px) scale(.3)}.cat-3d.caught{filter:drop-shadow(0 0 10px #ed423c);animation:cat-hop .18s infinite}.cat-3d.disappointed{filter:grayscale(.65)}.cat-3d.is-active label{color:#d35437;text-decoration:underline}.manager-figurine{position:absolute;right:44%;top:16%;width:56px;height:90px;transform:translateZ(155px);filter:drop-shadow(0 8px 4px #4b2d1d77)}.manager-head{position:absolute;top:0;left:9px;width:38px;height:36px;border-radius:50%;background:linear-gradient(120deg,#aaa9a4,#565656);border:2px solid #333}.manager-head b{font-size:25px;position:absolute;inset:3px;text-align:center;filter:grayscale(1)}.manager-head .patch{position:absolute;top:11px;left:7px;width:13px;height:13px;background:#151515;border-radius:50%;box-shadow:0 0 0 2px #ddd}.manager-body{position:absolute;top:36px;left:3px;width:50px;height:46px;border-radius:12px;background:linear-gradient(90deg,#49433f,#858078,#403b37);color:#fff0d8;text-align:center;padding-top:15px;font-size:9px;border:2px solid #322d2a}
+.dessert-props{position:absolute;left:18%;bottom:5%;display:flex;gap:16px;transform:translateZ(120px);font-size:26px;filter:drop-shadow(0 5px 3px #50301f55)}.fallback-status{position:absolute;bottom:9px;right:12px;padding:5px 9px;border-radius:99px;background:#fff9;color:#815c42;font-size:9px;font-weight:900;z-index:4}.css3d-world.scene-live .fallback-status{background:#e9f3df;color:#54714c}
+@keyframes cat-hop{50%{translate:0 -13px;rotate:-5deg}}@keyframes cat-walk{to{translate:0 -4px;rotate:3deg}}@keyframes cat-sneak{to{translate:0 3px;rotate:-4deg}}.alarm-flash{animation:alarm-flash .25s alternate infinite}.alarm-flash .manager-figurine{filter:drop-shadow(0 0 15px red)}@keyframes alarm-flash{to{filter:saturate(1.8) brightness(1.05)}}
+.webgl-ready .css3d-world{display:none}
+@media(max-width:700px){.css3d-room{transform:scale(.82)}.board-3d-wrap{left:17%;right:17%;top:32%;height:40%}.worktable-3d{left:8%;right:8%}.kitchen-unit{width:15%}.cat-3d{scale:.8}.manager-figurine{right:42%}}
+
+.three-module-failed .fallback-status:after{content:' · 外部 3D 引擎未連線，已切換本機 3D 場景'}
+
+
+/* V3.2：以本機 CSS 3D 場景作為唯一主畫面，避免外部 Three.js 失敗後留下空白。 */
+.kitchen-scene{padding:12px 14px 14px;background:linear-gradient(145deg,#f8e4cc,#e8c09c)}
+.scene-label,.kitchen-backdrop,#board-fallback{display:none!important}
+.three-scene{height:clamp(440px,55vw,650px);min-height:440px;margin:0;border:2px solid #d5a77f;background:linear-gradient(180deg,#f3d7b8 0%,#d6a47e 100%);box-shadow:inset 0 0 45px #8a573522,0 12px 26px #70452b25}
+.three-scene-hud{z-index:10}
+.css3d-world{perspective:1250px;background:radial-gradient(ellipse at 50% 34%,#fff0d8 0,#e5bd98 56%,#b9845f 100%)}
+.css3d-room{inset:2% 1% 0;transform:scale(1) rotateX(0deg)}
+.back-wall{height:52%;background:linear-gradient(135deg,#f9e8d3,#d7ad89);transform:translateZ(-130px)}
+.room-floor{bottom:-44%;height:90%;transform:rotateX(68deg) translateZ(-55px)}
+.worktable-3d{left:7%;right:7%;bottom:0;height:44%;transform:translateZ(115px)}
+.table-top-3d{inset:0 0 16%;border-width:12px;border-radius:18px;transform:rotateX(13deg);box-shadow:0 25px 34px #55301f88,inset 0 5px 0 #ffe1b7}
+.table-leg{top:70%;height:65%;width:6%}
+.board-3d-wrap{left:9%;right:9%;top:35%;height:40%;transform:translateZ(150px);perspective:1100px}
+.board-3d{gap:9px;padding:13px;border-width:10px;border-radius:17px;transform:rotateX(42deg) rotateZ(-2deg);box-shadow:0 24px 30px #57351f88,inset 0 3px 0 #ffe5c5}
+.tile-3d{border-radius:9px;border-width:2px;box-shadow:0 9px 0 #966444,0 13px 12px #50301f55;font-size:clamp(9px,1vw,13px)}
+.tile-3d:before{bottom:-10px;height:10px}
+.tile-3d strong{font-size:clamp(20px,2.4vw,32px)}
+.tile-3d span{font-size:clamp(9px,1vw,13px)}
+.tile-3d small{font-size:11px}
+.tile-pawns{bottom:3px;gap:3px}.pawn-3d{font-size:clamp(13px,1.5vw,20px)}
+.cat-3d{width:62px;height:88px;transform:translate(-50%,-50%) translateZ(205px) scale(1.15)}
+.cat-body{left:10px;width:39px;height:43px;border-radius:48% 48% 42% 42%;box-shadow:inset -6px -4px 0 #85583a55}
+.cat-head{left:8px;width:43px;height:42px;top:2px;border-width:2px}
+.cat-ear{width:16px;height:21px;top:-10px}
+.cat-eyes{top:16px;left:7px;font-size:9px}.cat-nose{top:25px;left:19px;font-size:7px}.cat-whiskers{top:24px;left:-8px;width:58px;font-size:10px}
+.cat-stand{left:8px;width:45px;height:12px}
+.cat-3d label{top:-17px;left:-10px;width:82px;font-size:10px;background:#fff1d9dd;border-radius:20px;padding:3px}
+.manager-figurine{right:46%;top:12%;width:76px;height:116px;transform:translateZ(180px) scale(1.2)}
+.manager-head{left:12px;width:48px;height:46px}.manager-head b{font-size:31px}.manager-head .patch{top:14px;left:9px;width:17px;height:17px}
+.manager-body{top:45px;left:5px;width:66px;height:58px;padding-top:19px;font-size:11px}
+.dessert-props{left:5%;bottom:7%;font-size:34px;gap:22px;transform:translateZ(170px)}
+.fallback-status{font-size:11px;padding:7px 12px;bottom:12px;right:14px}
+@media(max-width:700px){.three-scene{height:480px;min-height:480px}.worktable-3d{left:2%;right:2%;height:40%}.board-3d-wrap{left:3%;right:3%;top:38%;height:34%}.board-3d{gap:4px;padding:6px;border-width:6px}.tile-3d strong{font-size:17px}.tile-3d span{font-size:7px}.cat-3d{scale:.78}.manager-figurine{right:43%;scale:.8}.kitchen-unit{width:16%}.fridge-3d{left:4%}.oven-3d{right:4%}}

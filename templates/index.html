@@ -88,7 +88,8 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <!-- 本機 CSS 3D 場景為預設主場景，不依賴 CDN、WebGL 或外部模組。 -->
+  <script src="{{ url_for('static', filename='scene3d-fallback.js') }}"></script>
   <script src="{{ url_for('static', filename='game.js') }}"></script>
-  <script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
 </body>
 </html>

@@ -127,3 +127,21 @@ treat-heist/
 - 警報只對觸發當下位於第 1～8 格的玩家生效。該區玩家若有躲藏卡可選擇防禦；不使用或沒有卡就將目前分數除以二，保留小數。
 - 踩到第 15 格後不再觸發該格其他事件，也不再輪到該玩家行動。
 - 遊戲直到三位玩家全部抵達終點才結束。這依照本次提供的最新期中報告規則。
+
+## 3D 場景載入說明（2026-12-08 修正）
+
+遊戲現在會先載入本機 `static/scene3d-fallback.js`，建立不依賴外部 CDN／WebGL 的 CSS 3D 廚房與 15 格立體棋盤；接著才嘗試載入 Three.js WebGL 場景。若 jsDelivr 無法連線，遊戲仍會保留本機 3D 場景與基本動畫，不會再只顯示空白 3D 區域。若可連線，則會切換為原本的 Three.js 場景。
+
+建議使用 Windows Chrome，透過 Flask 啟動（不要直接雙擊 HTML）：
+
+```bash
+python -m pip install -r requirements.txt
+python app.py
+```
+
+開啟終端機顯示的本機網址。
+
+
+## V3.2 3D 載入修正
+
+V3.2 預設使用本機 `static/scene3d-fallback.js` 建立 CSS 3D 廚房、桌面、15 格立體棋盤與角色，不需要連線到 Three.js CDN 才能看到主要遊戲場景。舊版平面 HTML 棋盤已隱藏，避免載入失敗時只剩平面棋盤。
