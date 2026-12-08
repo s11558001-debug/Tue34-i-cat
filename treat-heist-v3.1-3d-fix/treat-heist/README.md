@@ -1,0 +1,142 @@
+# 偷點心大作戰 V3.0
+
+以 Flask + HTML/CSS/JavaScript + Three.js 製作的三人回合制 3D 互動網頁遊戲。V1.0 完成遊戲規則與網頁流程；V2.0 加入程序化 3D 後廚、十五格棋盤、三隻貓咪玩家、海盜店長與點心盤；V3.0 加入角色動畫、Canvas 表情及遊戲事件演出。第四階段的攝影機運鏡尚未開發。
+
+## 功能
+
+- 三位玩家：橘貓、虎斑貓、三花貓，可自訂名稱。
+- 15 格地圖：起點、甜點、破紙箱、兩個店長警報格及終點。
+- 特製六面骰：1、2、3 各有兩面，等機率擲出。
+- 每位玩家 2 張拿取卡、1 張躲藏卡。
+- 甜點無限供應；拿取卡用完後不能再拿甜點。
+- 警報觸發時，逐位詢問位於 1～8 格且仍有躲藏卡的玩家；不防禦者分數減半。第 9～15 格不受影響。
+- 破紙箱不改變分數或卡牌。
+- 每位玩家都抵達第 15 格才結束；已抵達者跳過後續回合。
+- 最高分獲勝，同分顯示並列冠軍。
+- Three.js 程序化 3D 廚房、棋盤、貓咪角色、店長與 3D 點心盤。
+- 角色 1／2／3 步移動、開場潛入、偷取甜點、躲藏、紙箱翻找、警報、店長追打、扣分標籤、彩帶、煙霧及結尾離場動畫。
+- Canvas 2D 臉部貼圖依角色狀態切換表情；扣分標籤由離屏 Canvas 轉為 CanvasTexture Sprite。
+- 動畫播放期間鎖定擲骰操作，避免回合狀態與演出重疊。
+- JSON API 與 Flask session 保存目前遊戲狀態。
+
+## Windows 本機啟動
+
+建議使用 Python 3.10 或更新版本。
+
+```powershell
+# 進入專案資料夾
+cd treat-heist
+
+# 建立虛擬環境
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+
+# 安裝依賴
+python -m pip install -r requirements.txt
+
+# 啟動伺服器
+python app.py
+```
+
+瀏覽器開啟：<http://127.0.0.1:5000>
+
+如 PowerShell 不允許啟用虛擬環境，可直接執行 `.venv\Scripts\python.exe -m pip install -r requirements.txt`，再以 `.venv\Scripts\python.exe app.py` 啟動。
+
+## 測試
+
+```powershell
+python -m unittest discover -s tests -v
+python -m py_compile app.py game_logic.py tests/test_game.py
+node --check static/game.js
+node --check static/scene3d.js
+```
+
+注意：API 自動化測試需要先安裝 `requirements.txt` 中的 Flask。Three.js 由瀏覽器透過 jsDelivr CDN 載入，首次開啟 3D 場景需要可連線至該 CDN，且瀏覽器需支援 WebGL。
+
+## JSON API
+
+| 方法 | 路徑 | 用途 |
+|---|---|---|
+| GET | `/api/state` | 讀取目前遊戲狀態 |
+| POST | `/api/new-game` | 建立新遊戲，JSON：`{"names":["橘橘","灰灰","花花"]}` |
+| POST | `/api/roll` | 擲骰並移動目前玩家 |
+| POST | `/api/dessert` | 回應甜點選擇，JSON：`{"take":true}` |
+| POST | `/api/alarm/decision` | 回應躲藏卡選擇，JSON：`{"use_hide":true}` |
+| POST | `/api/quit` | 清除目前遊戲 session |
+
+`/api/roll` 回傳的 `state.phase` 可能是 `ready`、`dessert_choice`、`alarm_choice` 或 `finished`。前端依 phase 顯示相應操作。
+
+## Render 部署
+
+1. 將專案推送至 GitHub。
+2. 在 Render 建立 **Web Service** 並連結此 Repository。
+3. Runtime 選 Python。
+4. Build Command：`pip install -r requirements.txt`
+5. Start Command：`gunicorn app:app`
+6. 在 Environment 新增 `SECRET_KEY`，設定為長且隨機的字串。
+7. 部署完成後使用 Render 提供的網址開啟。
+
+本專案使用 Flask 簽章 session cookie 保存單局遊戲狀態，適合單一瀏覽器／單一遊戲房間。若未來需要多人跨裝置連線同一房間、房間代碼或持久化紀錄，建議改用 Redis 或資料庫保存房間狀態。
+
+## 專案結構
+
+```text
+treat-heist/
+├── app.py                 # Flask app 與 JSON API
+├── game_logic.py          # 純遊戲規則、狀態與回合邏輯
+├── requirements.txt
+├── README.md
+├── PROGRESS.md
+├── templates/
+│   └── index.html         # 遊戲頁面
+├── static/
+│   ├── style.css          # 暖色卡通介面、3D 視窗與動畫狀態
+│   ├── game.js            # API 串接、畫面更新、互動流程與動畫呼叫
+│   └── scene3d.js         # Three.js 場景、程序化模型、角色與事件動畫
+└── tests/
+    └── test_game.py       # 規則與 API 自動化測試
+```
+
+## V2.0：3D 場景及角色
+
+- 暖色後廚空間：備料桌、牆面、冰箱、烤箱／爐台、層架及廚房門。
+- 15 格蛇行 3D 棋盤，格子呈現小魚乾、鯛魚燒、巧克力、警報燈、破紙箱、起點及終點模型。
+- 橘貓、灰黑虎斑貓、白底橘黑三花貓，以及戴眼罩、帶疤痕並穿圍裙的灰色海盜店長。
+- 每位玩家一個 3D 點心盤，最多顯示兩份已取得的實體甜點模型。
+- `getTileSlotPosition(tileIndex, playerIndex, players)` 會依同格玩家數量計算錯位座標，避免模型重疊。
+- 原本 2D 棋盤保留為 WebGL 無法使用時的備援畫面。
+
+## V3.0：動畫及互動演出
+
+- 開場貓咪從廚房門附近躡手躡腳走到起點；結束時貓咪往廚房門方向離場。
+- 1 點輕跳、2 點連續跨步、3 點飛撲，並加入前爪擺動。
+- Canvas 2D 臉部貼圖切換飢餓、得意、害怕、難過流淚及店長憤怒表情。
+- 偷取甜點時跳躍並噴出彩色紙片；甜點實體同步放入 3D 點心盤。
+- 使用躲藏卡時發抖躲入紙箱；踩到破紙箱時翻找、老鼠逃跑並出現烏雲雨滴。
+- 警報燈旋轉、紅光脈動，店長從廚房門附近衝出巡視；未防禦的玩家會被追打。
+- 扣分標籤使用離屏 Canvas 與 CanvasTexture Sprite，向上漂移並淡出；盤中甜點縮小並冒煙。
+- 多位玩家自動扣分時按玩家順序逐一播放追打演出，演出間隔 0.8 秒。
+
+## 尚未完成：V4.0 運鏡與品質改善
+
+尚未實作 Overview、Action Follow、Door Event 三組固定機位及 0.6–0.8 秒 camera.position／target 同步平滑轉場。此版本不宣稱已完成瀏覽器端 WebGL 實際驗收；目前可執行的檢查結果及環境限制詳見 `PROGRESS.md`。
+
+## 遊戲規則備註
+
+- 玩家踩到甜點格時，前端詢問是否使用拿取卡；甜點為無限供應，不會被其他玩家拿光。
+- 警報只對觸發當下位於第 1～8 格的玩家生效。該區玩家若有躲藏卡可選擇防禦；不使用或沒有卡就將目前分數除以二，保留小數。
+- 踩到第 15 格後不再觸發該格其他事件，也不再輪到該玩家行動。
+- 遊戲直到三位玩家全部抵達終點才結束。這依照本次提供的最新期中報告規則。
+
+## 3D 場景載入說明（2026-12-08 修正）
+
+遊戲現在會先載入本機 `static/scene3d-fallback.js`，建立不依賴外部 CDN／WebGL 的 CSS 3D 廚房與 15 格立體棋盤；接著才嘗試載入 Three.js WebGL 場景。若 jsDelivr 無法連線，遊戲仍會保留本機 3D 場景與基本動畫，不會再只顯示空白 3D 區域。若可連線，則會切換為原本的 Three.js 場景。
+
+建議使用 Windows Chrome，透過 Flask 啟動（不要直接雙擊 HTML）：
+
+```bash
+python -m pip install -r requirements.txt
+python app.py
+```
+
+開啟終端機顯示的本機網址。
