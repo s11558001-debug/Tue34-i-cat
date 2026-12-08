@@ -80,7 +80,7 @@ async function submitDessert(take){
   hideModal();setBusy(true);
   try{
     const data=await api("/api/dessert",{take});gameState=data.state;
-    if(take && window.TreatHeist3D) await window.TreatHeist3D.playTake(playerIndex);
+    if(take && window.TreatHeist3D) await window.TreatHeist3D.playTake(playerIndex,gameState);
     render();
   }catch(e){setBusy(false);showToast(e.message);}
 }

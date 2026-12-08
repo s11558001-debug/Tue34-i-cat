@@ -92,3 +92,12 @@
 .dessert-props{left:5%;bottom:7%;font-size:34px;gap:22px;transform:translateZ(170px)}
 .fallback-status{font-size:11px;padding:7px 12px;bottom:12px;right:14px}
 @media(max-width:700px){.three-scene{height:480px;min-height:480px}.worktable-3d{left:2%;right:2%;height:40%}.board-3d-wrap{left:3%;right:3%;top:38%;height:34%}.board-3d{gap:4px;padding:6px;border-width:6px}.tile-3d strong{font-size:17px}.tile-3d span{font-size:7px}.cat-3d{scale:.78}.manager-figurine{right:43%;scale:.8}.kitchen-unit{width:16%}.fridge-3d{left:4%}.oven-3d{right:4%}}
+
+/* V3.3：Three.js WebGL 主場景（Three.js 已放在 static/vendor） */
+.three-scene.webgl-live{background:#e9c9a6}
+.three-scene.webgl-live .three-canvas{cursor:grab;touch-action:none}
+.three-scene.webgl-live .three-canvas:active{cursor:grabbing}
+.three-scene-hud{align-items:flex-start}
+.cam-reset-btn{pointer-events:auto;border:1px solid #fff9;border-radius:99px;background:#fffc;color:#805b43;font:inherit;font-size:11px;font-weight:900;padding:7px 12px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 4px 12px #76533b22;transition:.2s}
+.cam-reset-btn:hover{background:#fff;transform:translateY(-1px)}
+.webgl-ready .plates-area{display:none}

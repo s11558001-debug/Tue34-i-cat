@@ -112,3 +112,18 @@
 - `python -m py_compile app.py game_logic.py tests/test_game.py`：通過。
 - `python -m unittest discover -s tests -v`：7 項遊戲規則測試通過；5 項 Flask API 測試因環境未安裝 Flask 而跳過（`OK (skipped=5)`）。
 - 本環境未宣稱已完成 Windows Chrome 實機畫面驗收。
+
+## V3.3：Three.js 立體化（2026-12-08）
+
+- [x] Three.js 改由本機 `static/vendor/` 載入，移除對 CDN 的依賴；`index.html` 重新啟用 `scene3d.js` 模組，CSS 3D 場景保留為 WebGL 失敗時的備援。
+- [x] 重寫 `static/scene3d.js`：立體圓角棋盤、完整廚房場景、環境光反射與雙光源陰影、曲面表情角色、待機動畫。
+- [x] 修正舊版 `playMove` 把座標物件當成格子編號傳入、導致移動動畫無法逐格前進的問題。
+- [x] 新增 3D 骰子、甜點飛入點心盤、紙箱落下、店長跳上桌追打等演出。
+- [x] 完成第四階段運鏡：總覽／跟拍／門口特寫三組機位與平滑轉場，並開放滑鼠旋轉縮放與重設視角。
+- [x] `game.js` 的 `playTake` 改為一併傳入最新遊戲狀態；3D 模式下隱藏 HTML 平面點心盤。
+
+### V3.3 測試紀錄
+
+- 以 Flask 啟動並用 Chromium（SwiftShader WebGL）實際開啟：Three.js 場景成功載入，無頁面錯誤；開場、擲骰移動、偷甜點、警報、店長追打、躲藏演出皆實際截圖確認。
+- `python -m unittest discover -s tests -v`：通過。
+- 尚未在使用者的 Windows Chrome 實機驗收（實機 GPU 效能應比測試環境更順暢）。

@@ -51,7 +51,7 @@
           <div class="counter-shadow"></div>
         </div>
         <div id="three-scene" class="three-scene" aria-label="3D 咖啡廳後廚與十五格遊戲棋盤">
-          <div class="three-scene-hud"><span>✦ 3D 後廚場景</span><span>備料桌・甜點路線・貓咪小隊</span></div>
+          <div class="three-scene-hud"><span>✦ 3D 後廚・拖曳旋轉／滾輪縮放</span></div>
           <div id="three-loading" class="three-loading">正在準備貓咪的後廚秘密基地…</div>
         </div>
         <div class="board-wrap" id="board-fallback">
@@ -88,8 +88,9 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <!-- 本機 CSS 3D 場景為預設主場景，不依賴 CDN、WebGL 或外部模組。 -->
+  <!-- 先建立本機 CSS 3D 備援場景；Three.js（已放在 static/vendor，不需 CDN）載入成功後會自動接手。 -->
   <script src="{{ url_for('static', filename='scene3d-fallback.js') }}"></script>
   <script src="{{ url_for('static', filename='game.js') }}"></script>
+  <script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
 </body>
 </html>
