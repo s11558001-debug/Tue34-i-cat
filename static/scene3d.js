@@ -239,7 +239,7 @@ function createFaceTexture(kind, manager=false, mood='hungry') {
   let texture;
   if(window.CatArt) {
     const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
-    window.CatArt.drawFace(canvas.getContext('2d'),kind,manager,mood);
+    window.CatArt.drawFace(canvas.getContext('2d'),kind,manager,mood,{bare:true});
     texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace; texture.needsUpdate=true;
   } else texture=legacyFaceTexture(kind,manager,mood);
   texture.userData={shared:true}; faceCache.set(key,texture); return texture;
@@ -251,7 +251,8 @@ function createCat(kind, name, manager=false) {
   const fur=mat(manager?colors.manager:colors[kind]);
   const lightFur=mat(kind==='tabby'?'#aeb3b8':kind==='calico'?'#fff9ef':kind==='cream'?'#fff4dc':'#f6c99e');
   sphere(root,.58,[0,.88,0],fur,[.85,1.05,1.15]);
-  sphere(root,.48,[0,1.63,.12],fur,[1,1,.82],24);
+  const HEAD_POS=[0,1.63,.12], HEAD_SCALE=[1.1,.96,.9];   // 頭稍微寬扁，比較像貓
+  sphere(root,.48,HEAD_POS,fur,HEAD_SCALE,32);
   // ears
   for(const x of [-.31,.31]) {
     const ear=new THREE.Mesh(new THREE.ConeGeometry(.19,.48,4),fur); ear.position.set(x,2.02,.1); ear.rotation.z=x<0?.24:-.24; ear.castShadow=true; root.add(ear);
@@ -259,9 +260,12 @@ function createCat(kind, name, manager=false) {
   }
   // face texture plane
   const initialMood=manager?'idle':'hungry';
-  const faceMaterial=new THREE.MeshBasicMaterial({map:createFaceTexture(kind,manager,initialMood),transparent:true});
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(.77,.77),faceMaterial);
-  face.position.set(0,1.62,.515); root.add(face);
+  // 臉部貼圖包在頭的前半球面上（不是平面貼紙），並跟頭一起受光，看起來才是同一顆頭
+  const faceMaterial=new THREE.MeshStandardMaterial({map:createFaceTexture(kind,manager,initialMood),transparent:true,roughness:.82,
+    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  const FACE_PHI=1.95, FACE_THETA0=.42, FACE_THETA=1.95;
+  const face=new THREE.Mesh(new THREE.SphereGeometry(.484,40,24,-Math.PI/2-FACE_PHI/2+Math.PI,FACE_PHI,FACE_THETA0,FACE_THETA),faceMaterial);
+  face.position.set(...HEAD_POS); face.scale.set(...HEAD_SCALE); face.renderOrder=2; root.add(face);
   // legs and paws
   for(const x of [-.32,.32]) {
     const z=-.28;
@@ -289,7 +293,7 @@ function createCat(kind, name, manager=false) {
   }
   if(manager) {
     // Pirate eye patch, scar and baker apron.
-    const patch=sphere(root,.19,[.25,1.69,.54],dark,[1,.82,.25]);
+    const patch=sphere(root,.17,[.24,1.7,.56],dark,[1,.82,.3]);
     const strap=box(root,[.72,.055,.055],[0,1.86,.48],dark); strap.rotation.z=-.08;
     const scar=box(root,[.3,.035,.025],[-.22,1.42,.55],mat('#a94e49')); scar.rotation.z=-.35;
     const apron=box(root,[.72,.65,.07],[0,.76,.53],mat('#e8e0cf')); apron.rotation.x=-.08;
