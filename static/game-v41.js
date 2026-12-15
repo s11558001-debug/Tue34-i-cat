@@ -96,7 +96,8 @@
   }
 
   /* ---------- V4.3 選貓咪：每位玩家選一隻（不可重複），開局後前端把狀態中的 color/cat 換成所選 ---------- */
-  const NAME_BY_KIND = { orange: '橘橘', tabby: '灰灰', calico: '花花', cream: '奶奶' };
+  const NAME_BY_KIND = { orange: '橘橘', tabby: '灰灰', calico: '花花', cream: '奶油' };   // 與 game.js 預設名相同
+  const ALL_DEFAULT_NAMES = ['橘橘', '灰灰', '花花', '奶油', '奶奶'];
   let chosenKinds = ['orange', 'tabby', 'calico', 'cream'];
   let assignment = null;                         // 開局時鎖定：[kind of player 0, kind of player 1, ...]
   try { assignment = JSON.parse(sessionStorage.getItem('treatHeistKinds') || 'null'); } catch (_) { assignment = null; }
@@ -139,7 +140,7 @@
     chosenKinds[slot] = kind;
     [slot, other].filter((i) => i >= 0).forEach((i) => {        // 名字若還是預設名，就跟著換
       const input = document.querySelector('#name-' + i);
-      if (input && Object.values(NAME_BY_KIND).includes(input.value.trim())) input.value = NAME_BY_KIND[chosenKinds[i]];
+      if (input && ALL_DEFAULT_NAMES.includes(input.value.trim())) input.value = NAME_BY_KIND[chosenKinds[i]];
     });
     decorateSetup(); refreshHero();
   }
@@ -148,6 +149,11 @@
       const kind = chosenKinds[i];
       KIND_ORDER.forEach((k) => row.classList.toggle(k, k === kind));
       const label = row.querySelector('.setup-label'); if (label && label.textContent !== KIND_LABEL[kind]) label.textContent = KIND_LABEL[kind];   // 只在不同時寫入，避免監看迴圈
+      // game.js 產生的說明文字是「玩家 1・橘貓」：只替換「・」後的貓咪名稱
+      row.querySelectorAll(':scope > span:not(.setup-cat-avatar):not(.setup-label)').forEach((cap) => {
+        const m = cap.textContent.match(/^(.*・)(.*)$/); if (m && m[2] !== KIND_LABEL[kind]) cap.textContent = m[1] + KIND_LABEL[kind];
+      });
+      const input = row.querySelector('input'); if (input) input.setAttribute('aria-label', KIND_LABEL[kind] + '玩家名稱');
       let picker = row.querySelector('.cat-picker');
       if (!picker) {
         picker = document.createElement('div'); picker.className = 'cat-picker'; picker.setAttribute('role', 'radiogroup'); picker.setAttribute('aria-label', '選擇貓咪');
@@ -377,12 +383,37 @@
     });
   }
 
+  /* ---------- V4.3 結算：同分同名次、同獎牌（1、1、3 排名法） ---------- */
+  const MEDALS = ['🥇', '🥈', '🥉', '4️⃣'];
+  function rankOf(p, players) { return 1 + players.filter((q) => Number(q.score) > Number(p.score)).length; }
+  const originalShowFinish = window.showFinish;
+  function showFinishV41() {
+    if (typeof originalShowFinish === 'function') originalShowFinish();
+    const ranking = document.querySelector('#final-ranking'); if (!ranking || !gameState) return;
+    const players = [...gameState.players].sort((a, b) => Number(b.score) - Number(a.score));
+    const winners = gameState.winners || [];
+    ranking.innerHTML = '';
+    players.forEach((p) => {
+      const rank = rankOf(p, players);
+      const tied = players.filter((q) => Number(q.score) === Number(p.score)).length > 1;
+      const row = document.createElement('div');
+      row.className = 'rank-row' + (winners.includes(p.name) ? ' winner' : '');
+      const left = document.createElement('span');
+      left.textContent = `${MEDALS[rank - 1] || rank + '.'} ${p.name}${tied ? '（並列第 ' + rank + ' 名）' : ''}`;
+      const right = document.createElement('strong'); right.textContent = `${Number(p.score).toFixed(1)} 分`;
+      row.append(left, right); ranking.appendChild(row);
+    });
+    decorateGame();
+  }
+
   /* ---------- 掛上：取代全域函式（render 以名稱呼叫，所以會用到新版） ---------- */
+  window.showFinish = showFinishV41;
   const originalRender = window.render;
-  window.render = function renderV41() {
-    originalRender();
+  window.render = async function renderV41() {
+    const pending = originalRender();                     // game.js 的 render 可能是 async
     if (gameState) showDice(gameState.last_roll, null);   // 保留「誰擲出幾點」字樣
     decorateGame();
+    try { await pending; } finally { if (gameState) showDice(gameState.last_roll, null); decorateGame(); }
   };
   window.roll = rollV41;
   window.submitAlarm = submitAlarmV41;

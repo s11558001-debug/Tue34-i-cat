@@ -54,6 +54,11 @@ export class CameraDirector {
 
   get moving() { return !!this.transition; }
 
+  /** Hand the camera to the player (free orbit). update() stops writing the camera until the next goTo(). */
+  release() { if (this.transition) this.transition.resolve(false); this.mode = 'user'; this.shotFn = null; this._emit(); }
+  /** Keep our look-at point in sync while the player orbits, so the next goTo() starts exactly where they left it. */
+  syncTarget(x, y, z) { this.target.x = x; this.target.y = y; this.target.z = z; }
+
   onMovingChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   _emit() { for (const fn of this.listeners) fn(this.moving, this.mode); }
 
@@ -108,6 +113,7 @@ export class CameraDirector {
 
   /** Call once per animation frame. */
   update(now = this.now()) {
+    if (this.mode === 'user' && !this.transition) return;   // player is orbiting: leave the camera alone
     const shot = this._resolveShot();
     const tr = this.transition;
     if (!tr) { this._apply(shot.position, shot.target); return; }

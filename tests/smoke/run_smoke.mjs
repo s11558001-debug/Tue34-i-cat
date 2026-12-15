@@ -4,7 +4,8 @@ const here=path.dirname(url.fileURLToPath(import.meta.url));
 const root=path.resolve(here,'..','..');
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'th-smoke-'));
 let src=fs.readFileSync(path.join(root,'static/scene3d.js'),'utf8')
-  .replace(/^import \* as THREE from '[^']+';/m,"import { stub } from './three-stub.mjs'; const THREE=stub('THREE');");
+  .replace(/^import \* as THREE from '[^']+';/m,"import { stub } from './three-stub.mjs'; const THREE=stub('THREE');")
+  .replace(/^import \{ OrbitControls \} from '[^']+';/m,"const OrbitControls=function(){ return stub('controls'); };");
 fs.writeFileSync(path.join(tmp,'scene3d.mjs'),src.replace("'./camera-director.js'","'./camera-director.mjs'"));
 fs.copyFileSync(path.join(root,'static/camera-director.js'),path.join(tmp,'camera-director.mjs'));
 fs.copyFileSync(path.join(here,'three-stub.mjs'),path.join(tmp,'three-stub.mjs'));

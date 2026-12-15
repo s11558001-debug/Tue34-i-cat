@@ -1,5 +1,7 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+// V4.3: Three.js r160 is vendored in static/vendor (no CDN needed).
+import * as THREE from './vendor/three.module.min.js';
 import { CameraDirector } from './camera-director.js';
+import { OrbitControls } from './vendor/OrbitControls.js';
 
 const host = document.querySelector('#three-scene');
 if (!host) throw new Error('找不到 3D 場景容器');
@@ -16,16 +18,21 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.92;   // V4.3: less washed-out
 renderer.domElement.className = 'three-canvas';
 renderer.domElement.setAttribute('aria-label', 'Three.js 3D 後廚場景');
 host.appendChild(renderer.domElement);
+// V4.3: free orbit view restored (drag to rotate, wheel to zoom) — same limits as the 11:34 version.
+const controls = new OrbitControls(camera, renderer.domElement);
+Object.assign(controls,{enableDamping:true,dampingFactor:.08,enablePan:false,minDistance:7,maxDistance:26,
+  minPolarAngle:.35,maxPolarAngle:1.28,minAzimuthAngle:-1.05,maxAzimuthAngle:1.05,rotateSpeed:.6,zoomSpeed:.8});
+controls.target.set(0,0,1);
 
 // V4.0 lighting: bright, soft, warm 2–3 p.m. kitchen light.
-const hemiLight = new THREE.HemisphereLight('#fff1d8', '#a9795a', 1.85);
+const hemiLight = new THREE.HemisphereLight('#fff1d8', '#a9795a', 1.25);
 scene.add(hemiLight);
 const HEMI_SKY = new THREE.Color('#fff1d8'), HEMI_ALARM = new THREE.Color('#ffb0a6');
-const keyLight = new THREE.DirectionalLight('#ffdcae', 3.1);   // afternoon sun from the window (left / back)
+const keyLight = new THREE.DirectionalLight('#ffdcae', 2.4);   // afternoon sun from the window (left / back)
 keyLight.position.set(-9, 13, -3);
 keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.02; keyLight.shadow.radius = 4;
 keyLight.castShadow = true;
@@ -33,12 +40,12 @@ keyLight.shadow.mapSize.set(2048, 2048);
 keyLight.shadow.camera.left = -14; keyLight.shadow.camera.right = 14;
 keyLight.shadow.camera.top = 14; keyLight.shadow.camera.bottom = -14;
 scene.add(keyLight);
-const fillLight = new THREE.PointLight('#ffd2a4', 65, 28);
+const fillLight = new THREE.PointLight('#ffd2a4', 30, 28);
 fillLight.position.set(5, 6, -5);
 scene.add(fillLight);
-const frontFill = new THREE.DirectionalLight('#ffe9cf', 0.9); // keeps cat faces readable in follow shots
+const frontFill = new THREE.DirectionalLight('#ffe9cf', 0.7); // keeps cat faces readable in follow shots
 frontFill.position.set(2, 6, 12); scene.add(frontFill);
-const KEY_BASE = 3.1;
+const KEY_BASE = 2.4;
 
 const mat = (color, roughness=0.82, metalness=0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const wood = mat('#bd8053');
@@ -68,19 +75,21 @@ function roundedLabel(text, bg='#fff5e5', fg='#6b4937') {
   const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true})); sprite.scale.set(1.65,.42,1); return sprite;
 }
 let doorPivot=null;
+// V4.3 door + ramp layout (door at the spec's (-6, 0, -6) area; floor is below the prep table)
+const DOOR_X=-6.2, FLOOR_Y=-1.875;
+const RAMP_TOP=new THREE.Vector3(-5.3,.11,-4.05);            // where the ramp meets the table top
 function addRoom() {
   // Warm tiled kitchen walls and floor.
   box(scene,[34,.35,30],[0,-2.05,-2],mat('#d8b99c'),false,true);
   box(scene,[34,12,.35],[0,3.8,-10],mat('#f0d4b7'),false,false);
   for(let x=-15;x<=15;x+=2) box(scene,[.035,8,.03],[x,3.8,-9.79],mat('#e4c3a4'),false,false);
   // Back kitchen worktops, fridge, oven and stove.
-  box(scene,[3.1,5.2,1.45],[-7.1,.65,-7.7],cream);
-  box(scene,[2.9,.18,1.3],[-7.1,3.3,-7.7],steel);
-  box(scene,[.12,4.2,.12],[-8.25,.7,-7.0],steel);
-  box(scene,[.12,4.2,.12],[-5.95,.7,-7.0],steel);
-  box(scene,[.09,3.5,.1],[-8.25,.5,-8.35],steel);
-  box(scene,[.09,3.5,.1],[-5.95,.5,-8.35],steel);
-  const fridgeLabel=roundedLabel('FRESH  •  今日甜點', '#eaf5ef','#557565'); fridgeLabel.position.set(-7.1,2.7,-6.93); fridgeLabel.scale.set(2.3,.48,1); scene.add(fridgeLabel);
+  // (V4.3: the big fridge moved to the right of the oven so the kitchen door can sit at the spec's (-6, 0, -6))
+  box(scene,[3.1,5.2,1.45],[9.6,.65,-7.7],cream);
+  box(scene,[2.9,.18,1.3],[9.6,3.3,-7.7],steel);
+  box(scene,[.12,4.2,.12],[8.45,.7,-7.0],steel);
+  box(scene,[.12,4.2,.12],[10.75,.7,-7.0],steel);
+  const fridgeLabel=roundedLabel('FRESH  •  今日甜點', '#eaf5ef','#557565'); fridgeLabel.position.set(9.6,2.7,-6.93); fridgeLabel.scale.set(2.3,.48,1); scene.add(fridgeLabel);
   box(scene,[2.9,2.7,1.4],[5.2,-.1,-7.7],dark);
   box(scene,[2.65,1.65,.12],[5.2,.0,-6.97],mat('#7d8989',.3,.3));
   box(scene,[2.9,.16,1.4],[5.2,1.35,-7.7],steel);
@@ -90,10 +99,18 @@ function addRoom() {
   for(let x=-1;x<=1;x+=1) sphere(scene,.13,[x,.83,-7.75],mat('#eee2ce'));
   // V4.2 kitchen door on a hinge (opens for the cats' entrance/exit and the manager's charge).
   const frameMat=mat('#9c6a47');
-  box(scene,[.22,4.9,.36],[-11.42,.38,-7.0],frameMat); box(scene,[.22,4.9,.36],[-8.78,.38,-7.0],frameMat); box(scene,[2.86,.26,.36],[-10.1,2.84,-7.0],frameMat);
-  box(scene,[5.4,5.2,.3],[-14.25,.55,-7.05],mat('#efd2b4'),false,true);   // partition wall left of the door
-  const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.4,4.55),new THREE.MeshBasicMaterial({color:'#ffdcaa'})); glow.position.set(-10.1,.4,-7.16); scene.add(glow); // warm café light beyond
-  doorPivot=new THREE.Group(); doorPivot.position.set(-11.32,0,-6.95); scene.add(doorPivot);
+  const DX=DOOR_X;
+  box(scene,[.22,4.9,.36],[DX-1.32,.38,-7.0],frameMat); box(scene,[.22,4.9,.36],[DX+1.32,.38,-7.0],frameMat); box(scene,[2.86,.26,.36],[DX,2.84,-7.0],frameMat);
+  box(scene,[9.3,5.2,.3],[DX-1.43-4.65,.55,-7.05],mat('#efd2b4'),false,true);   // partition wall left of the door
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.4,4.55),new THREE.MeshBasicMaterial({color:'#ffdcaa'})); glow.position.set(DX,.4,-7.16); scene.add(glow); // warm café light beyond
+  // wooden ramp from the doorway up to the prep table (cats & manager walk up it instead of floating)
+  { const a=new THREE.Vector3(DX,FLOOR_Y,-6.6), b=RAMP_TOP.clone(); b.y=0; const mid=a.clone().add(b).multiplyScalar(.5);
+    const horiz=Math.hypot(b.x-a.x,b.z-a.z), len=Math.hypot(horiz,b.y-a.y);
+    const ramp=new THREE.Group(); ramp.rotation.order='YXZ'; ramp.position.copy(mid); ramp.rotation.y=Math.atan2(b.x-a.x,b.z-a.z); ramp.rotation.x=-Math.atan2(b.y-a.y,horiz); scene.add(ramp);
+    box(ramp,[1.25,.09,len],[0,-.05,0],mat('#c79464'));
+    for(let k=0;k<6;k++) box(ramp,[1.2,.05,.07],[0,.02,-len/2+.35+k*(len-.7)/5],mat('#a9774d'));
+    for(const sx of [-1,1]) box(ramp,[.07,.16,len],[sx*.62,0,0],mat('#9c6a47')); }
+  doorPivot=new THREE.Group(); doorPivot.position.set(DX-1.22,0,-6.95); scene.add(doorPivot);
   box(doorPivot,[2.44,4.55,.16],[1.22,.4,0],wood);
   box(doorPivot,[2.1,4.1,.06],[1.22,.4,.1],woodLight);
   const doorSign=roundedLabel('店長專用', '#f8dfbd','#80543d'); doorSign.position.set(1.22,2.1,.16); doorSign.scale.set(1.25,.32,1); doorPivot.add(doorSign);
@@ -107,7 +124,7 @@ function addRoom() {
   glass.position.set(-3.2,4.6,-9.64); scene.add(glass);
   box(scene,[.1,2.3,.06],[-3.2,4.6,-9.6],mat('#f3e2c8'),false,false);
   box(scene,[3.85,.1,.06],[-3.2,4.6,-9.6],mat('#f3e2c8'),false,false);
-  const shaft=new THREE.Mesh(new THREE.PlaneGeometry(3.6,11),new THREE.MeshBasicMaterial({color:'#fff0c8',transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+  const shaft=new THREE.Mesh(new THREE.PlaneGeometry(3.6,11),new THREE.MeshBasicMaterial({color:'#fff0c8',transparent:true,opacity:.04,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
   shaft.position.set(-2.2,2.6,-5.6); shaft.rotation.set(-1.05,0,.18); scene.add(shaft);
   // ---- V4.2 dessert-shop panorama around the prep table ----
   const FLOOR=-1.875;
@@ -146,7 +163,7 @@ function addRoom() {
     const shade=new THREE.Mesh(new THREE.ConeGeometry(.62,.55,24,1,true),new THREE.MeshStandardMaterial({color:'#e9a66e',side:THREE.DoubleSide,roughness:.6})); shade.position.set(x,6.85,-6.2); scene.add(shade);
     const bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),new THREE.MeshBasicMaterial({color:'#fff1c8'})); bulb.position.set(x,6.6,-6.2); scene.add(bulb);
   }
-  const lampLight=new THREE.PointLight('#ffd9a8',30,18); lampLight.position.set(0,6.4,-6.2); scene.add(lampLight);
+  const lampLight=new THREE.PointLight('#ffd9a8',16,18); lampLight.position.set(0,6.4,-6.2); scene.add(lampLight);
   // Chalk menu board on the right wall
   box(scene,[.1,2.4,3.4],[16.8,4.2,-1.5],mat('#3f4a44'),false,false);
   const menu=roundedLabel('鯛魚燒 · 巧克力 · 小魚乾','#3f4a44','#f4eedc'); menu.position.set(16.7,4.2,-1.5); menu.scale.set(3,.75,1); menu.material.rotation=0; scene.add(menu);
@@ -316,7 +333,7 @@ function faceDecalTexture(kind, manager, mood) {
   texture.userData={shared:true}; faceCache.set(key,texture); return texture;
 }
 function createUprightCat(kind, name, manager=false) {
-  const root=new THREE.Group();
+  const root=new THREE.Group(); root.rotation.order='YXZ';
   const rig=new THREE.Group(); root.add(rig);               // squash / lean / pitch happen on the rig
   const colors={orange:'#e99a60',tabby:'#8a9199',calico:'#f4ece2',cream:'#f1d7a6',manager:'#858b91'};
   const lights={orange:'#f8d6b2',tabby:'#c9ccd0',calico:'#fffaf2',cream:'#fff4dc',manager:'#c4c7cb'};
@@ -397,8 +414,9 @@ function hip0(legs,x){ return legs[x<0?0:1]; }
 function createCat(kind, name, manager=false) { return manager?createUprightCat(kind,name,true):createQuadCat(kind,name); }
 
 // V4.3 player cats stand and walk on all four legs (head in front, facing +z).
+const CAT_SIZE=.7;   // four-legged cats fit 2–4 per tile
 function createQuadCat(kind, name) {
-  const root=new THREE.Group();
+  const root=new THREE.Group(); root.rotation.order='YXZ';
   const rig=new THREE.Group(); root.add(rig);
   const colors={orange:'#e99a60',tabby:'#8a9199',calico:'#f4ece2',cream:'#f1d7a6'};
   const lights={orange:'#f8d6b2',tabby:'#c9ccd0',calico:'#fffaf2',cream:'#fff4dc'};
@@ -417,7 +435,7 @@ function createQuadCat(kind, name) {
   sphere(head,headR,[0,0,0],fur,[1.1,.95,.95],32);
   for(const x of [-1,1]) sphere(head,.18,[x*.36,-.14,.13],fur,[1.05,.78,.8],18);
   const faceMaterial=new THREE.MeshStandardMaterial({map:faceDecalTexture(kind,false,'hungry'),transparent:true,alphaTest:.04,roughness:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
-  const decal=new THREE.Mesh(new THREE.SphereGeometry(headR*1.015,40,32,Math.PI/2-1.05,2.1,Math.PI/2-1.0,2.0),faceMaterial);
+  const decal=new THREE.Mesh(new THREE.SphereGeometry(headR*1.015,40,32,Math.PI/2-.93,1.86,Math.PI/2-1.0,1.84),faceMaterial);   // features sit a bit higher and larger
   decal.scale.set(1.1,.95,.95); decal.renderOrder=2; head.add(decal);
   const ears=[];
   for(const x of [-1,1]) {
@@ -429,7 +447,7 @@ function createQuadCat(kind, name) {
   // four legs on pivots: [front-left, front-right] and [back-left, back-right]; paws touch the table
   const leg=(x,y,z,back)=>{ const piv=new THREE.Group(); piv.position.set(x,y,z); rig.add(piv);
     if(back) sphere(piv,.24,[0,-.04,-.02],fur,[.78,1.05,1.1],18);
-    cylinder(piv,back?.11:.1,.1,.56,[0,-.32,0],fur,16);
+    cylinder(piv,back?.13:.12,.1,.56,[0,-.32,0],fur,16); sphere(piv,back?.15:.13,[0,-.08,0],fur,[1,1.2,1],14);
     sphere(piv,.13,[0,-.62,.05],lightFur,[1,.6,1.25],16); return piv; };
   const frontPaws=[leg(-.24,.76,.5,false),leg(.24,.76,.5,false)];
   const backLegs=[leg(-.26,.78,-.44,true),leg(.26,.78,-.44,true)];
@@ -451,13 +469,14 @@ function createQuadCat(kind, name) {
     sphere(head,.16,[-.2,.26,-.08],mat('#d77e4e',.9),[1,.5,1],14);
   }
   const nameTag=roundedLabel(name,'#fff8e9','#654632'); nameTag.position.set(0,2.35,.35); nameTag.scale.set(1.15,.29,1); root.add(nameTag);
+  root.userData.baseScale=CAT_SIZE; root.scale.setScalar(CAT_SIZE);
   Object.assign(root.userData,{kind,name,manager:false,nameSprite:nameTag,faceMaterial,mood:'hungry',frontPaws,backLegs,rig,head,ears,tailPivot,belly,decal:true,quad:true,headTop:headY+headR*.95});
   return root;
 }
 
 
 const playerCats=[];
-const managerCat=createCat('manager','海盜店長',true); managerCat.position.set(-10.1,0,-8.1); managerCat.visible=false; // V4.3: off-stage until an alarm managerCat.scale.set(.86,.86,.86); scene.add(managerCat);
+const managerCat=createCat('manager','海盜店長',true); managerCat.position.set(DOOR_X,FLOOR_Y,-8.4); managerCat.visible=false; managerCat.scale.set(.86,.86,.86); scene.add(managerCat);   // V4.3: off-stage (behind the door) until an alarm
 const alarmLight=new THREE.PointLight('#ff3e36',0,13,2); alarmLight.position.set(0,3.1,-2.1); scene.add(alarmLight);
 const sirenGroup=new THREE.Group(); sirenGroup.position.set(0,1.9,-2.1); scene.add(sirenGroup);
 cylinder(sirenGroup,.27,.27,.13,[0,0,0],mat('#b83e36'),24);
@@ -529,7 +548,7 @@ function updateState(state) {
   });
   updatePlates(state.players);
   const active=state.current_index ?? 0;
-  playerCats.forEach((cat,i)=>{ cat.scale.setScalar(i===active&&!state.game_over?1.04:1); });
+  playerCats.forEach((cat,i)=>{ cat.scale.setScalar((cat.userData.baseScale||1)*(i===active&&!state.game_over?1.06:1)); });
   // Siren keeps spinning while players are being asked about hide cards.
   sirenWaiting=state.phase==='alarm_choice';
   // Back to the sky view between turns (unless a scripted shot is running).
@@ -753,9 +772,23 @@ async function playHide(playerIndex) {
     await popOutOfBoxes(recs,'hungry');
   });
 }
-const MANAGER_HOME=new THREE.Vector3(-5.7,0,-5.4);
-const MANAGER_DOOR=new THREE.Vector3(-9.2,0,-6.3);
-const MANAGER_BEHIND_DOOR=new THREE.Vector3(-10.1,0,-8.1);
+// V4.3 route: behind the door (floor) → threshold (floor) → ramp top (table) → table
+const MANAGER_BEHIND_DOOR=new THREE.Vector3(DOOR_X,FLOOR_Y,-8.4);
+const MANAGER_THRESHOLD=new THREE.Vector3(DOOR_X,FLOOR_Y,-6.7);
+const MANAGER_RAMP_TOP=new THREE.Vector3(RAMP_TOP.x,0,RAMP_TOP.z);
+const MANAGER_STAND=new THREE.Vector3(-4.5,0,-3.4);
+const MANAGER_HOME=MANAGER_STAND, MANAGER_DOOR=MANAGER_THRESHOLD;
+/** Walk an object along straight segments at `speed` units/s, facing each segment and pitching on slopes. */
+async function walkPath(obj, pts, speed=3, perFrame){
+  for(let k=1;k<pts.length;k++){
+    const a=pts[k-1], b=pts[k], horiz=Math.hypot(b.x-a.x,b.z-a.z), d=a.distanceTo(b); if(d<1e-3) continue;
+    if(horiz>1e-3) obj.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
+    obj.rotation.x=-Math.atan2(b.y-a.y,Math.max(horiz,1e-3))*(horiz>1e-3?1:0);
+    await tween(Math.max(140,d/speed*1000),t=>{obj.position.lerpVectors(a,b,t);if(perFrame)perFrame(t,k);});
+  }
+  obj.rotation.x=0;
+}
+const catFloor=(x,z)=>new THREE.Vector3(x,FLOOR_Y+.04,z);
 const ARM_REST=-.35, ARM_UP=-1.25, ARM_HIT=1.55;
 /** Swing the rolling pin `hits` times (wind-up behind the head, smack forward/down). onHit fires at each impact. */
 function setDoor(open, ms=450){
@@ -781,7 +814,7 @@ function makeWhack(at){
 /** Manager chases the cat and spanks it with the rolling pin; shows the penalty label. */
 async function spankCat(playerIndex, lost) {
   const cat=playerCats[playerIndex]; if(!cat) return;
-  if(!managerCat.visible){ managerCat.position.set(-10.1,0,-6.5); managerCat.visible=true; setDoor(true,220); }
+  if(!managerCat.visible){ managerCat.position.copy(MANAGER_STAND); managerCat.visible=true; }
   await followCat(cat);
   setMood(cat,'scared'); setMood(managerCat,'angry');
   const start=managerCat.position.clone();
@@ -801,16 +834,14 @@ async function spankCat(playerIndex, lost) {
   setMood(cat,'sad');
   await sleep(700); // let the tear-face and the 1.2 s penalty label read on camera
 }
-/** V4.3: after the alarm the manager walks back out through the kitchen door and disappears. */
+/** V4.3: after the alarm the manager walks back down the ramp, out through the kitchen door, and disappears. */
 async function managerGoHome(){
   setMood(managerCat,'idle');
-  const from=managerCat.position.clone(), doorway=new THREE.Vector3(-10.1,0,-6.5), out=MANAGER_BEHIND_DOOR.clone();
-  managerCat.rotation.y=Math.atan2(doorway.x-from.x,doorway.z-from.z);
   const opening=setDoor(true,400);
-  await animateFor(Math.min(1300,500+from.distanceTo(doorway)*90),(t)=>{managerCat.position.lerpVectors(from,doorway,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*6))*.06;});
-  await opening; managerCat.rotation.y=Math.PI;
-  await animateFor(450,(t)=>{managerCat.position.lerpVectors(doorway,out,t);});
-  managerCat.visible=false; managerCat.rotation.y=0;
+  await walkPath(managerCat,[managerCat.position.clone(),MANAGER_RAMP_TOP,MANAGER_THRESHOLD],3.6,(t)=>{managerCat.position.y+=Math.abs(Math.sin(t*Math.PI*4))*.05;});
+  await opening;
+  await walkPath(managerCat,[MANAGER_THRESHOLD,MANAGER_BEHIND_DOOR],3.2);
+  managerCat.visible=false; managerCat.rotation.set(0,0,0);
   await setDoor(false,450);
 }
 async function playManagerAttack(playerIndex, lost, state) {
@@ -821,12 +852,11 @@ async function playAlarmIntro() {
   return scripted(async()=>{
   host.closest('.kitchen-scene')?.classList.add('alarm-active');
   alarmPulseUntil=performance.now()+3200;
-  managerCat.position.copy(MANAGER_BEHIND_DOOR); managerCat.rotation.y=0; managerCat.visible=true;
+  managerCat.position.copy(MANAGER_BEHIND_DOOR); managerCat.rotation.set(0,0,0); managerCat.visible=true;
   await director.door();                               // Door Event: watch the manager burst in
   setMood(managerCat,'angry');
   await setDoor(true,220);
-  const from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
-  await Promise.all([swingPin(720),animateFor(720,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=.9*(1-t)+Math.sin(t*Math.PI*3)*.3;})]);
+  await Promise.all([swingPin(900,1),walkPath(managerCat,[MANAGER_BEHIND_DOOR,MANAGER_THRESHOLD,MANAGER_RAMP_TOP,MANAGER_STAND],5.2)]);
   managerCat.rotation.y=0;
   for(let i=0;i<3;i++){managerCat.rotation.y=.5;await sleep(140);managerCat.rotation.y=-.5;await sleep(140);} // looks left and right
   managerCat.rotation.y=0;
@@ -867,9 +897,10 @@ async function hideIntoBoxes(cats){
   const recs=cats.map(cat=>({cat,box:makeHideBox(cat),home:cat.position.clone(),scale:cat.scale.clone()}));
   recs.forEach(r=>setMood(r.cat,'scared'));
   // box pops in while the cat trembles
-  await tween(320,t=>{recs.forEach(r=>{r.box.scale.setScalar(Math.max(.01,easeInOut(t)));r.cat.position.x=r.home.x+Math.sin(t*70)*.03;});});
+  recs.forEach(r=>{r.s=r.cat.userData.baseScale||1;});
+  await tween(320,t=>{recs.forEach(r=>{r.box.scale.setScalar(Math.max(.01,easeInOut(t)*r.s));r.cat.position.x=r.home.x+Math.sin(t*70)*.03;});});
   // hop up over the rim, then drop all the way inside
-  await tween(300,t=>{recs.forEach(r=>{r.cat.position.set(r.home.x,r.home.y+Math.sin(t*Math.PI*.5)*1.35,r.home.z);r.cat.scale.copy(r.scale).multiplyScalar(1-.12*t);});});
+  await tween(300,t=>{recs.forEach(r=>{r.cat.position.set(r.home.x,r.home.y+Math.sin(t*Math.PI*.5)*1.35*r.s,r.home.z);r.cat.scale.copy(r.scale).multiplyScalar(1-.12*t);});});
   await tween(380,t=>{recs.forEach(r=>{r.cat.position.y=r.home.y+1.35-(1.35+2.25)*easeInOut(t);});});
   recs.forEach(r=>{r.cat.visible=false;});                 // fully inside: nothing of the cat shows
   await tween(300,t=>{recs.forEach(r=>r.box.userData.flaps.forEach(f=>{f.rotation.z=f.userData.side*2.4*(1-easeInOut(t));}));});
@@ -882,24 +913,24 @@ async function popOutOfBoxes(recs, mood='happy'){
   await tween(260,t=>{recs.forEach(r=>r.box.userData.flaps.forEach(f=>{f.rotation.z=f.userData.side*2.4*easeInOut(t);}));});
   recs.forEach(r=>{r.cat.visible=true;r.cat.scale.copy(r.scale);setMood(r.cat,mood);});
   await tween(480,t=>{recs.forEach(r=>{r.cat.position.set(r.home.x,r.home.y-2.25+(2.25)*easeInOut(Math.min(1,t*1.4))+Math.sin(t*Math.PI)*.6,r.home.z);});});
-  await tween(260,t=>{recs.forEach(r=>{r.box.scale.setScalar(Math.max(.01,1-t));});});
+  await tween(260,t=>{recs.forEach(r=>{r.box.scale.setScalar(Math.max(.01,(1-t)*(r.s||1)));});});
   recs.forEach(r=>{r.cat.position.copy(r.home);scene.remove(r.box);disposeTree(r.box);});
 }
-async function playAlarmResolution(batch, state) {
+async function playAlarmResolution(batch, state, maybeState) {
+  // game.js 呼叫方式為 (hiders[], victims[], state)；game-v41.js 為 ({hides, penalties}, state)
+  if(Array.isArray(batch)) { batch={hides:batch,penalties:Array.isArray(state)?state:[]}; state=maybeState; }
   const hides=[...new Set(batch?.hides||[])].filter(i=>playerCats[i]).sort((a,b)=>a-b);
   const penalties=[...(batch?.penalties||[])].filter(p=>playerCats[p.playerIndex]).sort((a,b)=>a.playerIndex-b.playerIndex);
   return scripted(async()=>{
     host.closest('.kitchen-scene')?.classList.add('alarm-active');
     alarmPulseUntil=performance.now()+2600+penalties.length*2600;
     // 1) Door Event: manager bursts in with the rolling pin and looks around.
-    managerCat.position.copy(MANAGER_BEHIND_DOOR); managerCat.rotation.y=0; managerCat.visible=true;
+    managerCat.position.copy(MANAGER_BEHIND_DOOR); managerCat.rotation.set(0,0,0); managerCat.visible=true;
     await director.door();
     setMood(managerCat,'angry');
-    await setDoor(true,220);                                   // door bursts open
-    // (manager stays out of the kitchen until this moment)
-    const from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
-    await Promise.all([swingPin(760,1),animateFor(760,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=Math.atan2(to.x-from.x,to.z-from.z)*(1-t);})]);
-    setDoor(false,600);
+    await setDoor(true,220);                                   // door bursts open — he was not in the kitchen before
+    await Promise.all([swingPin(1100,2),walkPath(managerCat,[MANAGER_BEHIND_DOOR,MANAGER_THRESHOLD,MANAGER_RAMP_TOP,MANAGER_STAND],5.2,(t)=>{managerCat.position.y+=Math.abs(Math.sin(t*Math.PI*3))*.08;})]);
+    managerCat.rotation.y=0;
     for(let i=0;i<2;i++){managerCat.rotation.y=.55;await sleep(150);managerCat.rotation.y=-.55;await sleep(150);}
     managerCat.rotation.y=0;
     // 2) Everyone who used a hide card ducks into a box at the same time (shaking with fear).
@@ -980,25 +1011,22 @@ async function playPenaltyBatch(penalties, state) {
 async function playStart(state) {
   return scripted(async()=>{
   const cats=activeCats();
-  const behind=new THREE.Vector3(-10.1,.11,-8.2);
-  cats.forEach((cat,i)=>{poseReset(cat);cat.position.copy(behind);cat.position.x+=(i-1)*.35;cat.visible=false;cat.rotation.set(0,0,0);});
+  cats.forEach((cat,i)=>{poseReset(cat);cat.position.copy(catFloor(DOOR_X+(i-1.5)*.35,-8.6));cat.visible=false;cat.rotation.set(0,0,0);});
   await director.door();                               // Door Event: the door creaks open …
   await setDoor(true,700);
-  // 1) … and the cats tiptoe in one after another (crouched, on tiptoes, scared)
-  for(let i=0;i<cats.length;i++) {
-    const cat=cats[i]; const u=cat.userData; cat.visible=true; setMood(cat,'scared');
-    const origin=cat.position.clone(), doorway=new THREE.Vector3(-10.1,.11,-6.6), inside=new THREE.Vector3(-7.6+i*.75,.11,-4.7+i*.35);
-    cat.rotation.y=0;
-    await tween(520,t=>{cat.position.lerpVectors(origin,doorway,t);cat.position.y=.11;if(u.rig){u.rig.position.y=-.1;u.rig.scale.set(1.03,.9,1.03);} gait(u,Math.sin(t*Math.PI*4),.4);});   // low, tiptoe sneak
-    await turnTo(cat,Math.atan2(inside.x-doorway.x,inside.z-doorway.z),140);
-    await tween(520,t=>{cat.position.lerpVectors(doorway,inside,easeInOut(t));cat.position.y=.11;gait(u,Math.sin(t*Math.PI*4),.4);});
+  // … and the cats sneak in one after another, low and on tiptoe, up the ramp onto the prep table
+  const tops=cats.map((_,i)=>new THREE.Vector3(-4.7+i*.55,.11,-3.55+(i%2)*.3));
+  await Promise.all(cats.map(async(cat,i)=>{
+    await sleep(i*420); const u=cat.userData; cat.visible=true; setMood(cat,'scared');
+    if(u.rig){u.rig.position.y=-.08;u.rig.scale.set(1.03,.9,1.03);}
+    await walkPath(cat,[cat.position.clone(),catFloor(DOOR_X,-6.7),RAMP_TOP,tops[i]],1.9,(t)=>gait(u,Math.sin(performance.now()*.018),.42));
     poseReset(cat);
-  }
+  }));
   setDoor(false,600);                                  // close the door quietly behind them
-  // 2) pull back to Overview while they creep to the start tile
+  // pull back to Overview while they creep to the start tile
   const origins=cats.map(c=>c.position.clone()), dests=cats.map((_,i)=>tileSlot(1,i,state.players));
   cats.forEach((c,i)=>{c.rotation.y=Math.atan2(dests[i].x-origins[i].x,dests[i].z-origins[i].z);});
-  await Promise.all([director.overview(),animateFor(900,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],dests[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*4))*.05;if(cat.userData.rig)cat.userData.rig.position.y=-.1;gait(cat.userData,Math.sin(t*Math.PI*5),.45);});})]);
+  await Promise.all([director.overview(),animateFor(1000,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],dests[i],easeInOut(t));if(cat.userData.rig)cat.userData.rig.position.y=-.06;gait(cat.userData,Math.sin(t*Math.PI*6),.4);});})]);
   for(const cat of cats){ poseReset(cat); }
   await Promise.all(cats.map(c=>turnTo(c,0,220)));
   cats.forEach((cat,i)=>{cat.position.copy(dests[i]);setMood(cat,'hungry');});
@@ -1014,17 +1042,16 @@ async function playFinish() {
   const rub=(cat,t)=>{ gait(cat.userData,Math.sin(t*Math.PI*8),.45); if(cat.userData.rig) cat.userData.rig.rotation.z=Math.sin(t*Math.PI*4)*.1; };
   // 1) waddle off the board towards the door
   let origins=cats.map(c=>c.position.clone());
-  let mids=cats.map((_,i)=>new THREE.Vector3(-4.6+i*.7,.11,-4.3+i*.25));
+  let mids=cats.map((_,i)=>new THREE.Vector3(-4.6+i*.55,.11,-3.4+(i%2)*.3));
   await animateFor(1000,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],mids[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*5))*.1;cat.rotation.y=Math.atan2(mids[i].x-origins[i].x,mids[i].z-origins[i].z);cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);});});
-  // 2) Door Event: the door opens and the full, belly-rubbing cats waddle out
+  // 2) Door Event: the door opens and the full, round-bellied cats waddle down the ramp and out
   await director.door();
   await setDoor(true,600);
-  origins=cats.map(c=>c.position.clone());
-  const doorway=new THREE.Vector3(-10.1,.11,-6.6), out=new THREE.Vector3(-10.1,.11,-8.4);
-  await animateFor(1900,(t)=>{cats.forEach((cat,i)=>{const k=clamp01(t*1.3-i*.15);
-    if(k<.6){cat.position.lerpVectors(origins[i],doorway,easeInOut(k/.6));cat.rotation.y=Math.atan2(doorway.x-origins[i].x,doorway.z-origins[i].z);}
-    else {cat.position.lerpVectors(doorway,out,easeInOut((k-.6)/.4));cat.rotation.y=Math.PI;}
-    cat.position.y+=Math.abs(Math.sin(k*Math.PI*5))*.1;cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);if(k>=.98)cat.visible=false;});});
+  await Promise.all(cats.map(async(cat,i)=>{
+    await sleep(i*380);
+    await walkPath(cat,[cat.position.clone(),RAMP_TOP,catFloor(DOOR_X,-6.7),catFloor(DOOR_X,-8.6)],1.8,(t)=>rub(cat,performance.now()/900));
+    cat.visible=false;
+  }));
   await setDoor(false,600);
   cats.forEach(cat=>{cat.rotation.set(0,0,0);poseReset(cat);if(cat.userData.belly)cat.userData.belly.scale.set(.66,.5,1.05);setMood(cat,'hungry');});
   });
@@ -1065,7 +1092,15 @@ function resize() {
 }
 const resizeObserver=new ResizeObserver(resize); resizeObserver.observe(host); resize();
 window.addEventListener('resize',resize);
-function animate(now=0) { requestAnimationFrame(animate); updateEffects(now); director.update(now); renderer.render(scene,camera); }
+const orbitAllowed=()=>scriptDepth===0 && !director.moving && (director.mode==='overview'||director.mode==='user');
+controls.addEventListener('start',()=>{ if(orbitAllowed()) director.release(); });
+function animate(now=0) {
+  requestAnimationFrame(animate); updateEffects(now);
+  controls.enabled=orbitAllowed();
+  if(director.mode==='user' && !director.moving){ controls.update(); director.syncTarget(controls.target.x,controls.target.y,controls.target.z); }
+  else { director.update(now); controls.target.set(director.target.x,director.target.y,director.target.z); }
+  renderer.render(scene,camera);
+}
 animate();
 // V4.0: lock the roll button (and every other game button) while the camera is moving.
 // Capture-phase listener runs before game.js handlers, so clicks/Enter are swallowed.
@@ -1098,8 +1133,18 @@ window.TreatHeist3D={updateState,getTileSlotPosition,playStart,
   playMove:(playerIndex,from,to,steps,state)=>playMove(playerIndex,from,to,steps,state),
   playTake,playHide,playManagerAttack,playPenaltyBatch,playAlarmIntro,playBoxSearch,playFinish,
   playAlarmSiren,playAlarmResolution,playDiceRoll,setMood:(i,m)=>playerCats[i]&&setMood(playerCats[i],m),
+  cameraOverview:()=>director.overview(),          // game.js render() awaits this between turns
   camera:{ overview:()=>director.overview(), door:()=>director.door(), followPlayer:(i)=>playerCats[i]&&followCat(playerCats[i]), isMoving:()=>director.moving, get mode(){return director.mode;} },
+  debug:{ get manager(){ return managerCat; }, get cats(){ return playerCats; } },
   version:'4.3'};
 host.closest('.kitchen-scene')?.classList.add('webgl-ready');
 document.querySelector('#three-loading')?.remove();
+// "back to overview" button (shown while the player is free-looking)
+{ const btn=document.createElement('button'); btn.type='button'; btn.className='view-reset-btn'; btn.textContent='↺ 回到俯視';
+  btn.title='拖曳可旋轉視角、滾輪可縮放；按這裡回到俯視總覽';
+  btn.addEventListener('click',()=>{ if(orbitAllowed()) director.overview(); });
+  host.appendChild(btn);
+  const hint=document.createElement('div'); hint.className='view-hint'; hint.textContent='🖱️ 拖曳旋轉 · 滾輪縮放'; host.appendChild(hint);
+  const css=document.createElement('style'); css.textContent='.view-reset-btn{position:absolute;right:14px;bottom:14px;z-index:11;border:1px solid #fff;border-radius:99px;padding:8px 14px;background:#fffaf2e6;color:#7a5440;font:inherit;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 4px 12px #76533b22}.view-reset-btn:hover{background:#fff}.view-hint{position:absolute;left:14px;bottom:14px;z-index:11;padding:6px 11px;border-radius:99px;background:#fff9;color:#8a6a55;font-size:11px;font-weight:700;pointer-events:none}.three-canvas{cursor:grab}.three-canvas:active{cursor:grabbing}';
+  document.head.appendChild(css); }
 if(window.treatHeistState) updateState(window.treatHeistState);
