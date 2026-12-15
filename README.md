@@ -1,6 +1,6 @@
-# 偷點心大作戰 V3.0
+# 偷點心大作戰 V4.1
 
-以 Flask + HTML/CSS/JavaScript + Three.js 製作的三人回合制 3D 互動網頁遊戲。V1.0 完成遊戲規則與網頁流程；V2.0 加入程序化 3D 後廚、十五格棋盤、三隻貓咪玩家、海盜店長與點心盤；V3.0 加入角色動畫、Canvas 表情及遊戲事件演出。第四階段的攝影機運鏡尚未開發。
+以 Flask + HTML/CSS/JavaScript + Three.js 製作的三人回合制 3D 互動網頁遊戲。V1.0 完成遊戲規則與網頁流程；V2.0 加入程序化 3D 後廚、十五格棋盤、三隻貓咪玩家、海盜店長與點心盤；V3.0 加入角色動畫、Canvas 表情及遊戲事件演出；V4.0 加入三組機位的平滑運鏡、午後暖色光影、彩帶等特效與自動化測試。
 
 ## 功能
 
@@ -48,7 +48,12 @@ python app.py
 python -m unittest discover -s tests -v
 python -m py_compile app.py game_logic.py tests/test_game.py
 node --check static/game.js
-node --check static/scene3d.js
+node --check static/camera-director.js
+# scene3d.js 是 ES 模組，要用 .mjs 副檔名檢查才準確（Windows 請改用 copy）
+cp static/scene3d.js /tmp/scene3d-check.mjs && node --check /tmp/scene3d-check.mjs
+# V4.0 運鏡單元測試與 3D 場景煙霧測試（Node 18 以上）
+node --test tests/test_camera_director.mjs
+node tests/smoke/run_smoke.mjs
 ```
 
 注意：API 自動化測試需要先安裝 `requirements.txt` 中的 Flask。Three.js 由瀏覽器透過 jsDelivr CDN 載入，首次開啟 3D 場景需要可連線至該 CDN，且瀏覽器需支援 WebGL。
@@ -92,9 +97,12 @@ treat-heist/
 ├── static/
 │   ├── style.css          # 暖色卡通介面、3D 視窗與動畫狀態
 │   ├── game.js            # API 串接、畫面更新、互動流程與動畫呼叫
-│   └── scene3d.js         # Three.js 場景、程序化模型、角色與事件動畫
+│   ├── scene3d.js         # Three.js 場景、程序化模型、角色與事件動畫
+│   └── camera-director.js # V4.0 三組機位與平滑運鏡（不依賴 Three.js）
 └── tests/
-    └── test_game.py       # 規則與 API 自動化測試
+    ├── test_game.py       # 規則與 API 自動化測試
+    ├── test_camera_director.mjs  # V4.0 運鏡單元測試
+    └── smoke/             # V4.0 3D 場景煙霧測試
 ```
 
 ## V2.0：3D 場景及角色
@@ -117,9 +125,24 @@ treat-heist/
 - 扣分標籤使用離屏 Canvas 與 CanvasTexture Sprite，向上漂移並淡出；盤中甜點縮小並冒煙。
 - 多位玩家自動扣分時按玩家順序逐一播放追打演出，演出間隔 0.8 秒。
 
-## 尚未完成：V4.0 運鏡與品質改善
+## V4.0：運鏡、光影、特效
 
-尚未實作 Overview、Action Follow、Door Event 三組固定機位及 0.6–0.8 秒 camera.position／target 同步平滑轉場。此版本不宣稱已完成瀏覽器端 WebGL 實際驗收；目前可執行的檢查結果及環境限制詳見 `PROGRESS.md`。
+- `static/camera-director.js` 提供三組機位：
+  - 俯視 Overview：(0,14,12) → (0,0,1)，FOV 45°
+  - 行動特寫 Action Follow：(catX,4.5,catZ+5.5) → (catX,1,catZ)
+  - 門口 Door Event：(-1.5,4,1.5) → (-5.5,1.5,-5.5)
+- 每次轉場 0.7 秒，緩動補間，position 與 target 同步插值。
+- 開場、移動、偷甜點、紙箱、警報、躲藏、追打、結尾都有對應機位；每回合結束自動回到俯視。
+- 3 點改為一次飛撲到第三格；偷到的甜點會飛到自己的盤子。
+- 下午暖色窗光與光束；警報時光線偏紅；捲曲彩帶；扣分標籤生成在 `catHeadY + 0.8`。
+- 鏡頭轉場期間鎖定擲骰與彈窗按鈕。
+- 3D 場景支援 2～4 人（第 4 隻奶油貓與第 4 個點心盤）。
+
+**啟用方式**：在 `templates/index.html` 的 `scene3d-fallback.js` 之後加入
+`<script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>`。
+Three.js 無法載入時，會自動保留 CSS 3D 備援場景。
+
+測試結果與尚未驗收的項目詳見 `PROGRESS.md`。
 
 ## 遊戲規則備註
 
@@ -150,3 +173,19 @@ V3.2 預設使用本機 `static/scene3d-fallback.js` 建立 CSS 3D 廚房、桌�
 ## 玩家人數與角色
 
 開始遊戲時可選擇 2、3 或 4 位玩家，名稱輸入欄會依人數動態顯示。角色依序為橘貓、虎斑貓、三花貓及奶油貓，各有不同圖示與配色。地圖及點心盤圖示依甜點名稱顯示：小魚乾 🐟、鯛魚燒 🥮、巧克力 🍫。
+
+
+## V4.1 修正
+
+- 角色頭像（初始頁、玩家卡、回合卡、棋子、結尾）與 3D 角色使用同一套繪圖 `static/cat-art.js`。
+- 2～4 人選擇；骰面、「誰擲出幾點」與 3D 骰子都和伺服器實際擲出的點數一致。
+- 店長用擀麵杖打屁股；警報改為先問完所有玩家，再統一演出躲藏與追打。
+- 12 種表情，待機時會眨眼。
+
+**啟用方式**：在 `templates/index.html` 的 `game.js` 之後依序加入 `cat-art.js`、`game-v41.js`，並在 `scene3d-fallback.js` 之後以 `type="module"` 載入 `scene3d.js`（詳見 `PROGRESS.md`）。
+
+```bash
+# V4.1 Chrome 端對端測試（需要 Flask、Node 18+、Playwright 與 Chrome）
+python tests/harness/harness_app.py      # 另開一個終端機
+node tests/harness/run_e2e.mjs
+```

@@ -1,4 +1,5 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { CameraDirector } from './camera-director.js';
 
 const host = document.querySelector('#three-scene');
 if (!host) throw new Error('找不到 3D 場景容器');
@@ -7,8 +8,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color('#f2d9bd');
 scene.fog = new THREE.Fog('#f2d9bd', 24, 46);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-camera.position.set(0, 14, 15);
-camera.lookAt(0, 0, -0.35);
+// V4.0: the camera is driven by CameraDirector (Overview / Action Follow / Door Event).
+const director = new CameraDirector(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
@@ -20,9 +21,13 @@ renderer.domElement.className = 'three-canvas';
 renderer.domElement.setAttribute('aria-label', 'Three.js 3D 後廚場景');
 host.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight('#fff4df', '#9b735b', 2.0));
-const keyLight = new THREE.DirectionalLight('#fff0d6', 3.0);
-keyLight.position.set(-5, 12, 8);
+// V4.0 lighting: bright, soft, warm 2–3 p.m. kitchen light.
+const hemiLight = new THREE.HemisphereLight('#fff1d8', '#a9795a', 1.85);
+scene.add(hemiLight);
+const HEMI_SKY = new THREE.Color('#fff1d8'), HEMI_ALARM = new THREE.Color('#ffb0a6');
+const keyLight = new THREE.DirectionalLight('#ffdcae', 3.1);   // afternoon sun from the window (left / back)
+keyLight.position.set(-9, 13, -3);
+keyLight.shadow.bias = -0.0006; keyLight.shadow.normalBias = 0.02; keyLight.shadow.radius = 4;
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(2048, 2048);
 keyLight.shadow.camera.left = -14; keyLight.shadow.camera.right = 14;
@@ -31,6 +36,9 @@ scene.add(keyLight);
 const fillLight = new THREE.PointLight('#ffd2a4', 65, 28);
 fillLight.position.set(5, 6, -5);
 scene.add(fillLight);
+const frontFill = new THREE.DirectionalLight('#ffe9cf', 0.9); // keeps cat faces readable in follow shots
+frontFill.position.set(2, 6, 12); scene.add(frontFill);
+const KEY_BASE = 3.1;
 
 const mat = (color, roughness=0.82, metalness=0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const wood = mat('#bd8053');
@@ -87,6 +95,14 @@ function addRoom() {
   // Wall shelves and jars.
   box(scene,[5.2,.18,.62],[1.5,3.3,-9.2],wood);
   for(let i=0;i<5;i++) { const jar=cylinder(scene,.22,.25,.62,[-.35+i*.9,3.72,-9.2],mat(['#f3d4a2','#d7e4d2','#e8c4b6'][i%3],.3)); sphere(scene,.23,[-.35+i*.9,4.05,-9.2],mat('#fff0d4')); }
+  // V4.0 afternoon window with soft sun shaft.
+  box(scene,[4.2,2.6,.16],[-3.2,4.6,-9.74],mat('#fff6e4'),false,false);
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(3.8,2.25),new THREE.MeshBasicMaterial({color:'#ffe6b8'}));
+  glass.position.set(-3.2,4.6,-9.64); scene.add(glass);
+  box(scene,[.1,2.3,.06],[-3.2,4.6,-9.6],mat('#f3e2c8'),false,false);
+  box(scene,[3.85,.1,.06],[-3.2,4.6,-9.6],mat('#f3e2c8'),false,false);
+  const shaft=new THREE.Mesh(new THREE.PlaneGeometry(3.6,11),new THREE.MeshBasicMaterial({color:'#fff0c8',transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+  shaft.position.set(-2.2,2.6,-5.6); shaft.rotation.set(-1.05,0,.18); scene.add(shaft);
   // A few kitchen details.
   const clock=cylinder(scene,.48,.48,.12,[8.1,4.2,-9.72],cream,32); clock.rotation.x=Math.PI/2;
   const clockHand=box(scene,[.04,.34,.04],[8.1,4.2,-9.62],dark,false,false); clockHand.rotation.z=.5;
@@ -155,9 +171,10 @@ for(let pos=1;pos<=15;pos++) {
 
 // Three small ceramic plates, each with two physical dessert spots.
 const plateGroups=[];
-const plateX=[-4.15,0,4.15];
-for(let i=0;i<3;i++) {
-  const pg=new THREE.Group(); pg.position.set(plateX[i],.2,4.0); scene.add(pg); plateGroups.push(pg);
+const MAX_CATS=4;
+const plateLayout=(count)=>({1:[0],2:[-2.6,2.6],3:[-4.15,0,4.15]})[count]||[-4.95,-1.65,1.65,4.95];
+for(let i=0;i<MAX_CATS;i++) {
+  const pg=new THREE.Group(); pg.position.set([-4.15,0,4.15,8.3][i],.2,4.0); scene.add(pg); plateGroups.push(pg);
   const dish=cylinder(pg,.92,.86,.12,[0,0,0],mat('#fff5e8',.3));
   const rim=cylinder(pg,.94,.92,.055,[0,.07,0],mat('#e8c9aa',.3));
   for(let j=0;j<2;j++) {
@@ -165,14 +182,14 @@ for(let i=0;i<3;i++) {
     const dessert=sphere(slot,.2,[0,.08,0],mat('#d6b99a'),[1,.25,.8]); dessert.visible=false;
     slot.userData.dessert=dessert; slot.userData.item=null;
   }
-  const tag=roundedLabel(['橘貓點心盤','虎斑點心盤','三花點心盤'][i]); tag.position.set(0,.55,.8); tag.scale.set(1.4,.28,1); pg.add(tag);
+  const tag=roundedLabel(['橘貓點心盤','虎斑點心盤','三花點心盤','奶油點心盤'][i]); tag.position.set(0,.55,.8); tag.scale.set(1.4,.28,1); pg.add(tag);
 }
 
-function createFaceTexture(kind, manager=false, mood='hungry') {
+function legacyFaceTexture(kind, manager=false, mood='hungry') {
   const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
   const c=canvas.getContext('2d');
   c.clearRect(0,0,512,512);
-  c.fillStyle=manager?'#7f858b':({orange:'#efb27a',tabby:'#858b91',calico:'#f5eee4'}[kind]||'#e9b78d');
+  c.fillStyle=manager?'#7f858b':({orange:'#efb27a',tabby:'#858b91',calico:'#f5eee4',cream:'#f6dcae'}[kind]||'#e9b78d');
   c.beginPath(); c.ellipse(256,260,208,202,0,0,Math.PI*2); c.fill();
   if(kind==='tabby'&&!manager) { c.strokeStyle='#343b43'; c.lineWidth=22; for(let x of [150,205,307,362]) { c.beginPath(); c.moveTo(x,92); c.quadraticCurveTo(x-35,175,x,215); c.stroke(); } }
   if(kind==='calico'&&!manager) { c.fillStyle='#d9824e'; c.beginPath(); c.ellipse(160,120,72,48,-.4,0,Math.PI*2); c.fill(); c.fillStyle='#34343a'; c.beginPath(); c.ellipse(345,115,68,50,.4,0,Math.PI*2); c.fill(); }
@@ -214,11 +231,25 @@ function createFaceTexture(kind, manager=false, mood='hungry') {
   const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace; texture.needsUpdate=true; return texture;
 }
 
+// V4.1: faces come from the shared CatArt painter (same art as the web-page portraits), cached per mood.
+const faceCache=new Map();
+function createFaceTexture(kind, manager=false, mood='hungry') {
+  const key=`${manager?'manager':kind}|${mood}`;
+  if(faceCache.has(key)) return faceCache.get(key);
+  let texture;
+  if(window.CatArt) {
+    const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
+    window.CatArt.drawFace(canvas.getContext('2d'),kind,manager,mood);
+    texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace; texture.needsUpdate=true;
+  } else texture=legacyFaceTexture(kind,manager,mood);
+  texture.userData={shared:true}; faceCache.set(key,texture); return texture;
+}
+
 function createCat(kind, name, manager=false) {
   const root=new THREE.Group();
-  const colors={orange:'#e99a60',tabby:'#858c95',calico:'#f2e8dc',manager:'#858b91'};
+  const colors={orange:'#e99a60',tabby:'#858c95',calico:'#f2e8dc',cream:'#f1d7a6',manager:'#858b91'};
   const fur=mat(manager?colors.manager:colors[kind]);
-  const lightFur=mat(kind==='tabby'?'#aeb3b8':kind==='calico'?'#fff9ef':'#f6c99e');
+  const lightFur=mat(kind==='tabby'?'#aeb3b8':kind==='calico'?'#fff9ef':kind==='cream'?'#fff4dc':'#f6c99e');
   sphere(root,.58,[0,.88,0],fur,[.85,1.05,1.15]);
   sphere(root,.48,[0,1.63,.12],fur,[1,1,.82],24);
   // ears
@@ -263,7 +294,12 @@ function createCat(kind, name, manager=false) {
     const scar=box(root,[.3,.035,.025],[-.22,1.42,.55],mat('#a94e49')); scar.rotation.z=-.35;
     const apron=box(root,[.72,.65,.07],[0,.76,.53],mat('#e8e0cf')); apron.rotation.x=-.08;
     const apronTag=roundedLabel('CHEF','#fff4df','#72523e'); apronTag.position.set(0,.82,.61); apronTag.scale.set(.55,.16,1); root.add(apronTag);
-    const stick=cylinder(root,.055,.055,1.2,[.76,1.1,.25],mat('#98613c')); stick.rotation.z=-.6;
+    // V4.1: right arm on a shoulder pivot, holding the rolling pin, so it can swing down for a spanking.
+    const arm=new THREE.Group(); arm.position.set(.5,1.22,.12); arm.rotation.x=-.35; root.add(arm);
+    cylinder(arm,.1,.12,.5,[0,.22,0],fur,12); sphere(arm,.13,[0,.48,0],lightFur,[1,.8,1]);
+    const pin=cylinder(arm,.07,.07,1.05,[0,.62,.25],mat('#c08a5a'),16); pin.rotation.x=Math.PI/2;
+    for(const z of [-.32,.82]) { const h=cylinder(arm,.04,.04,.24,[0,.62,z],mat('#8b5a35'),10); h.rotation.x=Math.PI/2; }
+    root.userData.pin=arm;
   }
   const nameTag=roundedLabel(name, '#fff8e9','#654632'); nameTag.position.set(0,2.48,.1); nameTag.scale.set(1.15,.29,1); root.add(nameTag);
   root.userData.kind=kind; root.userData.name=name; root.userData.manager=manager; root.userData.nameSprite=nameTag;
@@ -277,24 +313,27 @@ const alarmLight=new THREE.PointLight('#ff3e36',0,13,2); alarmLight.position.set
 const sirenGroup=new THREE.Group(); sirenGroup.position.set(0,1.9,-2.1); scene.add(sirenGroup);
 cylinder(sirenGroup,.27,.27,.13,[0,0,0],mat('#b83e36'),24);
 const sirenBulb=sphere(sirenGroup,.2,[0,.2,0],mat('#ff554b',.2),[1,.8,1]);
-const defaultNames=['橘橘','灰灰','花花'];
-for(let i=0;i<3;i++) { const cat=createCat(['orange','tabby','calico'][i],defaultNames[i]); scene.add(cat); playerCats.push(cat); }
+const defaultNames=['橘橘','灰灰','花花','奶奶'];
+for(let i=0;i<MAX_CATS;i++) { const cat=createCat(['orange','tabby','calico','cream'][i],defaultNames[i]); cat.visible=i<3; scene.add(cat); playerCats.push(cat); }
+let activeCount=3;
+const activeCats=()=>playerCats.slice(0,activeCount);
 
 // Independent tile-slot placement keeps multiple cats from occupying the same exact point.
 function getTileSlotPosition(tileIndex, playerIndex, players) {
   const base=tilePositions[tileIndex] || tilePositions[1];
   const group=players.filter(p=>p.pos===tileIndex).sort((a,b)=>a.id-b.id);
   const slot=Math.max(0,group.findIndex(p=>p.id===playerIndex));
-  const offsets=[[-.48,.02], [.48,.02], [0,-.42]];
+  const offsets=group.length<=3?[[-.48,.02],[.48,.02],[0,-.42]]:[[-.5,.12],[.5,.12],[-.3,-.42],[.3,-.42]];
   const offset=offsets[slot%offsets.length];
   return new THREE.Vector3(base.x+offset[0],.11,base.z+offset[1]);
 }
 
+const activeTileMat=mat('#ffe4a9');
 function dessertColor(name) { return name==='巧克力'?'#5b382d':name==='鯛魚燒'?'#d99a45':'#b58a59'; }
 function updatePlates(players) {
   players.forEach((p,i)=>{
     const pg=plateGroups[i];
-    pg.children.filter(c=>c.userData && c.userData.slotIndex!==undefined).forEach(c=>pg.remove(c));
+    pg.children.filter(c=>c.userData && c.userData.slotIndex!==undefined).forEach(c=>{pg.remove(c);c.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});});
     for(let slot=0;slot<2;slot++) {
       const dessert=p.desserts[slot]; if(!dessert) continue;
       const foodGroup=new THREE.Group(); foodGroup.position.set(slot===0?-.38:.38,.14,0); pg.add(foodGroup);
@@ -321,16 +360,25 @@ function updateState(state) {
       replacement.material.dispose();
       cat.userData.displayName=p.name;
     }
-    cat.position.copy(getTileSlotPosition(p.pos,i,state.players));
+    if(!cat.userData.performing) cat.position.copy(getTileSlotPosition(p.pos,i,state.players));
     cat.visible=true;
   });
+  // V4.0: 2–4 players (cream cat + 4th plate), unused cats/plates hidden.
+  activeCount=Math.min(MAX_CATS,state.players.length);
+  playerCats.forEach((cat,i)=>{ if(i>=activeCount) cat.visible=false; });
+  const xs=plateLayout(activeCount);
+  plateGroups.forEach((pg,i)=>{ pg.visible=i<activeCount; if(i<activeCount) pg.position.x=xs[i]; });
   state.board?.slice(1).forEach(tile=>{
     const group=tileGroups[tile.pos]; if(!group) return;
-    group.children[0].material=tile.pos===state.current_player?.pos?mat('#ffe4a9'):tileMats[tile.type];
+    group.children[0].material=tile.pos===state.current_player?.pos?activeTileMat:tileMats[tile.type];
   });
   updatePlates(state.players);
   const active=state.current_index ?? 0;
   playerCats.forEach((cat,i)=>{ cat.scale.setScalar(i===active&&!state.game_over?1.04:1); });
+  // Siren keeps spinning while players are being asked about hide cards.
+  sirenWaiting=state.phase==='alarm_choice';
+  // Back to the sky view between turns (unless a scripted shot is running).
+  if(scriptDepth===0 && !state.game_over && (state.phase==='ready'||state.phase==='alarm_choice') && director.mode!=='overview') director.overview();
   host.closest('.kitchen-scene')?.classList.add('webgl-ready');
   const loading=document.querySelector('#three-loading'); if(loading) loading.remove();
 }
@@ -353,28 +401,32 @@ function setMood(cat, mood) {
   const texture=createFaceTexture(cat.userData.kind,cat.userData.manager,mood);
   cat.userData.faceMaterial.map=texture; cat.userData.faceMaterial.needsUpdate=true;
   cat.userData.mood=mood;
-  if(old) old.dispose();
+  if(old && !old.userData?.shared) old.dispose();
 }
 function tileSlot(tileIndex, playerIndex, players) {
   const pos=getTileSlotPosition(tileIndex,playerIndex,players||[]);
   if(players && !players.some(p=>p.pos===tileIndex && p.id===playerIndex)) {
-    const off=[[-.48,.02],[.48,.02],[0,-.42]][playerIndex%3];
+    const off=[[-.48,.02],[.48,.02],[0,-.42],[.3,-.42]][playerIndex%4];
     pos.x=tilePositions[tileIndex].x+off[0]; pos.z=tilePositions[tileIndex].z+off[1];
   }
   return pos;
 }
 function animateCatMove(cat, from, to, steps, playerIndex, players) {
+  from=Number(from); to=Number(to);
+  if(!(to>from) || !tilePositions[to]) return Promise.resolve();
   const count=Math.max(1,to-from);
-  const total=steps===1?520:steps===2?620:760;
-  const segment=total/count;
+  const total=steps===1?560:steps===2?760:820;
   const targetFor=(pos)=>tileSlot(pos,playerIndex,players);
   let chain=Promise.resolve();
-  for(let pos=from+1;pos<=to;pos++) {
+  // V4.0: 1 = one gentle hop, 2 = two big strides, 3 = a single pounce straight onto the 3rd tile.
+  const stops=steps===3?[to]:Array.from({length:count},(_,k)=>from+1+k);
+  const segment=steps===3?total:total/count;
+  for(const pos of stops) {
     const destination=targetFor(pos);
     chain=chain.then(()=>new Promise(resolve=>{
       const origin=cat.position.clone(); const began=performance.now();
       const duration=segment;
-      const hop=steps===1?.28:steps===2?.2:.52;
+      const hop=steps===1?.3:steps===2?.24:.95;
       const tick=(now)=>{
         const t=clamp01((now-began)/duration), e=easeInOut(t);
         cat.position.lerpVectors(origin,destination,e);
@@ -396,8 +448,16 @@ function makeConfetti(at, amount=18) {
     piece.position.set((Math.random()-.5)*1.2,.35+Math.random()*.6,(Math.random()-.5)*.8);
     piece.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3); piece.userData.velocity=new THREE.Vector3((Math.random()-.5)*1.8,1+Math.random()*1.6,(Math.random()-.5)*1.8); group.add(piece);
   }
+  // V4.0: curly paper streamers (彩帶) alongside the confetti.
+  for(let i=0;i<8;i++) {
+    const ribbon=new THREE.Mesh(new THREE.PlaneGeometry(.06,.55,1,6),new THREE.MeshStandardMaterial({color:colors[(i+2)%colors.length],side:THREE.DoubleSide,roughness:.6}));
+    const pos=ribbon.geometry.attributes.position; for(let k=0;k<pos.count;k++){const y=pos.getY(k);pos.setX(k,pos.getX(k)+Math.sin(y*14)*.06);} pos.needsUpdate=true;
+    ribbon.position.set((Math.random()-.5)*.6,.4,(Math.random()-.5)*.5); ribbon.rotation.set(Math.random()*3,Math.random()*3,Math.random()*3);
+    const a=(i/8)*Math.PI*2; ribbon.userData.velocity=new THREE.Vector3(Math.cos(a)*1.4,2.2+Math.random(),Math.sin(a)*1.1); group.add(ribbon);
+  }
   const began=performance.now(); activeFx.add({update(now){const t=(now-began)/1150;group.children.forEach(p=>{p.position.addScaledVector(p.userData.velocity,.016);p.userData.velocity.y-=.035;p.rotation.x+=.09;p.rotation.y+=.12;});if(t>=1){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});return false;}return true;}});
 }
+const CAT_HEAD_TOP=1.63+.48;
 function makePenaltySprite(cat, lost) {
   const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=160;
   const ctx=canvas.getContext('2d');
@@ -407,9 +467,11 @@ function makePenaltySprite(cat, lost) {
   ctx.fillText(`-${Number(lost).toFixed(2).replace(/\.?0+$/,'')} 分！`,256,82);
   const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
   const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
-  sprite.position.set(cat.position.x,cat.position.y+2.8,cat.position.z); sprite.scale.set(.775,.24,1); scene.add(sprite);
+  // Spec: spawn at catHeadY + 0.8 (catHeadY = top of the head, 2.11 units above the paws).
+  const catHeadY=()=>cat.position.y+CAT_HEAD_TOP*cat.scale.y;
+  sprite.position.set(cat.position.x,catHeadY()+.8,cat.position.z); sprite.scale.set(.775,.24,1); scene.add(sprite);
   const began=performance.now();
-  activeFx.add({update(now){const t=clamp01((now-began)/1200);const pop=clamp01((now-began)/200);const scale=pop<.5?.5+1.2*pop:1.1-.2*(pop-.5);sprite.scale.set(1.55*scale,.48*scale,1);sprite.position.y=cat.position.y+2.8+1.5*t;if(t>.667)sprite.material.opacity=1-(t-.667)/.333;if(t>=1){scene.remove(sprite);texture.dispose();sprite.material.dispose();return false;}return true;}});
+  activeFx.add({update(now){const t=clamp01((now-began)/1200);const pop=clamp01((now-began)/200);const scale=pop<.5?.5+1.2*pop:1.1-.2*(pop-.5);sprite.scale.set(1.55*scale,.48*scale,1);sprite.position.y=catHeadY()+.8+1.5*t;if(t>.667)sprite.material.opacity=1-(t-.667)/.333;if(t>=1){scene.remove(sprite);texture.dispose();sprite.material.dispose();return false;}return true;}});
 }
 function makePlateSmoke(playerIndex) {
   const plate=plateGroups[playerIndex]; if(!plate)return;
@@ -430,78 +492,263 @@ function makeMouse(origin) {
   sphere(mouse,.085,[.13,.2,.01],fur,[1,.9,.8],12);
   for(const x of [-.02,.22]) sphere(mouse,.055,[x,.29,.0],mat('#b98d91'),[1,.65,1],10);
   sphere(mouse,.025,[.2,.22,.08],dark,[1,1,1],8);
-  const tail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.14,.12,0),new THREE.Vector3(-.28,.18,0),new THREE.Vector3(-.4,.12,.02)]),10,.018,6,false),mat('#bd8d8a)); mouse.add(tail);
+  const tail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-.14,.12,0),new THREE.Vector3(-.28,.18,0),new THREE.Vector3(-.4,.12,.02)]),10,.018,6,false),mat('#bd8d8a')); mouse.add(tail);
   mouse.position.copy(origin); scene.add(mouse); return mouse;
 }
+// ---------------------------------------------------------------------------
+// V4.0 camera choreography. Every performance runs inside scripted() so the
+// state-sync code does not pull the camera back to Overview mid-performance.
+// ---------------------------------------------------------------------------
+let scriptDepth=0;
+let sirenWaiting=false;
+async function scripted(fn){ scriptDepth++; try { return await fn(); } finally { scriptDepth--; } }
+/** Action Follow on a cat. live=true tracks every hop; otherwise the anchor is frozen (no shaking camera). */
+function followCat(cat, live=false) {
+  if(live) return director.follow(()=>[cat.position.x,cat.position.z]);
+  const x=cat.position.x, z=cat.position.z; return director.follow(()=>[x,z]);
+}
+function animateFor(ms, step) {
+  return new Promise(resolve=>{const began=performance.now();const tick=now=>{const t=clamp01((now-began)/ms);step(t,now);if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+}
+function disposeTree(obj){ obj.traverse(o=>{ if(o.geometry)o.geometry.dispose(); if(o.material&&!o.material.userData?.shared)o.material.dispose(); }); }
+
 async function playBoxSearch(playerIndex, state) {
   const player=state.players[playerIndex], cat=playerCats[playerIndex], tile=tilePositions[player.pos];
   if(!cat||!tile)return;
-  setMood(cat,'smug');
+  return scripted(async()=>{
+  await followCat(cat);
+  setMood(cat,'excited');
   const carton=new THREE.Group(); carton.position.set(tile.x,.22,tile.z);
   const cardboard=mat('#b98b62');
-  const back=box(carton,[.82,.62,.08],[0,.31,-.25],cardboard);
-  const side1=box(carton,[.08,.62,.55],[-.37,.31,0],cardboard);
-  const side2=box(carton,[.08,.62,.55],[.37,.31,0],cardboard);
+  box(carton,[.82,.62,.08],[0,.31,-.25],cardboard);
+  box(carton,[.08,.62,.55],[-.37,.31,0],cardboard);
+  box(carton,[.08,.62,.55],[.37,.31,0],cardboard);
+  sphere(carton,.13,[.1,.12,-.2],dark,[1,.25,.8]); // the hole in the bottom
   const flap=box(carton,[.9,.06,.42],[0,.65,.22],mat('#d2a77c')); scene.add(carton);
   const cloud=new THREE.Group(); cloud.position.set(tile.x,.0,tile.z-.15); scene.add(cloud);
-  for(let i=0;i<5;i++) sphere(cloud,.2,[ (i-2)*.17,1.45+(i%2)*.06,0],mat('#aeb1b5'),[1.2,.7,.8],12);
+  for(let i=0;i<5;i++) sphere(cloud,.2,[ (i-2)*.17,1.45+(i%2)*.06,0],mat('#9ea3a9'),[1.2,.7,.8],12);
   const rain=[];
-  for(let i=0;i<4;i++){const drop=sphere(cloud,.045,[(i-1.5)*.22,1.05,0],mat('#8fc6df'),[.65,1.7,.65],10);rain.push(drop);}
-  const mouse=makeMouse(new THREE.Vector3(tile.x,tile.y+.1,tile.z+.3));
-  const began=performance.now();
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/1350);cat.position.y=.11+Math.sin(t*Math.PI*5)*.07;cat.rotation.z=Math.sin(t*Math.PI*8)*.05;flap.rotation.x=-.35-Math.sin(t*Math.PI)*.45;cloud.position.y=.08*Math.sin(t*8);rain.forEach((drop,i)=>{drop.position.y=1.05-((t*2.8+i*.23)%1)*.65;});mouse.position.x=tile.x+(.1+1.8*easeInOut(clamp01((t-.35)/.55)));mouse.position.z=tile.z+.3+Math.sin(t*12)*.12;mouse.rotation.y=t*9;if(t>=1){cat.position.y=.11;cat.rotation.set(0,0,0);resolve();}else requestAnimationFrame(tick);};requestAnimationFrame(tick);});
-  setMood(cat,'sad'); await sleep(300);
-  scene.remove(carton,cloud,mouse);
-  carton.traverse(o=>{if(o.geometry)o.geometry.dispose();});
-  cloud.traverse(o=>{if(o.geometry)o.geometry.dispose();});
-  mouse.traverse(o=>{if(o.geometry)o.geometry.dispose();});
-  setMood(cat,'idle');
+  for(let i=0;i<6;i++){const drop=sphere(cloud,.04,[(i-2.5)*.15,1.05,(i%2)*.08],mat('#8fc6df'),[.65,1.7,.65],10);rain.push(drop);}
+  cloud.visible=false;
+  const mouse=makeMouse(new THREE.Vector3(tile.x,tile.y+.1,tile.z+.3)); mouse.visible=false;
+  await animateFor(1350,(t)=>{
+    cat.position.y=.11+Math.sin(t*Math.PI*5)*.07; cat.rotation.z=Math.sin(t*Math.PI*8)*.05;
+    flap.rotation.x=-.35-Math.sin(t*Math.PI)*.45;
+    if(t>.35){ mouse.visible=true; if(t<.55) setMood(cat,'surprised'); }
+    if(t>.55) { cloud.visible=true; setMood(cat,'disappointed'); }
+    cloud.position.y=.08*Math.sin(t*8);
+    rain.forEach((drop,i)=>{drop.position.y=1.05-((t*2.8+i*.19)%1)*.65;});
+    mouse.position.x=tile.x+(.1+1.8*easeInOut(clamp01((t-.35)/.55))); mouse.position.z=tile.z+.3+Math.sin(t*12)*.12; mouse.rotation.y=t*9;
+  });
+  cat.position.y=.11; cat.rotation.set(0,0,0);
+  // Disappointed cat tosses the empty box off the table.
+  const from=carton.position.clone();
+  await animateFor(520,(t)=>{
+    carton.position.set(from.x+1.6*t, from.y+Math.sin(t*Math.PI)*1.1-.4*t*t, from.z-1.1*t);
+    carton.rotation.set(t*4,t*2.5,t*3); carton.scale.setScalar(1-.55*t);
+    cloud.position.y=.08*Math.sin(t*8)+.2*t;
+  });
+  scene.remove(carton,cloud,mouse); disposeTree(carton); disposeTree(cloud); disposeTree(mouse);
+  await sleep(150);
+  setMood(cat,'hungry');
+  });
 }
 async function playHide(playerIndex) {
   const cat=playerCats[playerIndex]; if(!cat)return;
+  return scripted(async()=>{
+  await followCat(cat);
   setMood(cat,'scared');
   const hideBox=new THREE.Group();
   const cardboard=mat('#bd9067');
   box(hideBox,[.86,.68,.72],[0,.35,0],cardboard);
-  box(hideBox,[.92,.07,.35],[0,.72,-.2],mat('#d4aa7c')).rotation.x=-.3;
+  const lid=box(hideBox,[.92,.07,.35],[0,.72,-.2],mat('#d4aa7c')); lid.rotation.x=-.3;
   box(hideBox,[.1,.68,.74],[-.42,.35,0],cardboard);
   hideBox.position.set(cat.position.x,.1,cat.position.z); scene.add(hideBox);
-  const original=cat.scale.clone(); const began=performance.now();
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/900);cat.scale.copy(original).multiplyScalar(t<.25?1-t*.9: .78);cat.position.x=hideBox.position.x+Math.sin(t*48)*.035;cat.position.z=hideBox.position.z+Math.cos(t*44)*.025;if(t>=1)resolve();else requestAnimationFrame(tick);};requestAnimationFrame(tick);});
-  cat.scale.copy(original);cat.position.y=.11;scene.remove(hideBox);hideBox.traverse(o=>{if(o.geometry)o.geometry.dispose();});setMood(cat,'idle');
+  const original=cat.scale.clone();
+  await animateFor(1000,(t)=>{
+    cat.scale.copy(original).multiplyScalar(t<.25?1-t*.9:.78);
+    cat.position.x=hideBox.position.x+Math.sin(t*48)*.035; cat.position.z=hideBox.position.z+Math.cos(t*44)*.025;
+    lid.rotation.x=t<.35?-.3:-.3+Math.min(1,(t-.35)/.25)*.32; // box closes over the shaking cat
+  });
+  cat.scale.copy(original); cat.position.x=hideBox.position.x; cat.position.z=hideBox.position.z; cat.position.y=.11;
+  scene.remove(hideBox); disposeTree(hideBox); setMood(cat,'hungry');
+  });
+}
+const MANAGER_HOME=new THREE.Vector3(-5.7,0,-5.4);
+const MANAGER_DOOR=new THREE.Vector3(-9.2,0,-6.3);
+const ARM_REST=-.35, ARM_UP=-1.25, ARM_HIT=1.55;
+/** Swing the rolling pin `hits` times (wind-up behind the head, smack forward/down). onHit fires at each impact. */
+async function swingPin(ms, hits=2, onHit=()=>{}) {
+  const arm=managerCat.userData.pin; if(!arm) return sleep(ms);
+  let fired=0;
+  await animateFor(ms,(t)=>{
+    const phase=(t*hits)%1, k=Math.min(hits-1,Math.floor(t*hits));
+    arm.rotation.x=phase<.55?ARM_REST+(ARM_UP-ARM_REST)*easeInOut(phase/.55):ARM_UP+(ARM_HIT-ARM_UP)*Math.min(1,(phase-.55)/.25);
+    if(phase>=.8 && fired<=k){ fired=k+1; onHit(k); }
+  });
+  arm.rotation.x=ARM_REST;
+}
+function makeWhack(at){
+  const tag=roundedLabel('啪！','#ffe27a','#b8452f'); tag.material.depthTest=false; tag.position.copy(at); tag.scale.set(.9,.36,1); scene.add(tag);
+  const began=performance.now();
+  activeFx.add({update(now){const t=clamp01((now-began)/450);tag.scale.set(.9*(1+.5*t),.36*(1+.5*t),1);tag.material.opacity=1-t;tag.position.y=at.y+.4*t;if(t>=1){scene.remove(tag);tag.material.map.dispose();tag.material.dispose();return false;}return true;}});
+}
+/** Manager chases the cat and spanks it with the rolling pin; shows the penalty label. */
+async function spankCat(playerIndex, lost) {
+  const cat=playerCats[playerIndex]; if(!cat) return;
+  await followCat(cat);
+  setMood(cat,'scared'); setMood(managerCat,'angry');
+  const start=managerCat.position.clone();
+  const target=new THREE.Vector3(cat.position.x-.15,0,cat.position.z-1.0);      // right behind the cat's bottom
+  const chaseFace=Math.atan2(target.x-start.x,target.z-start.z);
+  await animateFor(560,(t)=>{managerCat.position.lerpVectors(start,target,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=chaseFace*(1-t);
+    cat.position.x+=Math.sin(t*60)*.004; });
+  managerCat.rotation.y=0;
+  const catStart=cat.position.clone();
+  setMood(cat,'crying');
+  await Promise.all([
+    swingPin(900,2,()=>{ makeWhack(new THREE.Vector3(cat.position.x,1.05,cat.position.z-.35)); }),
+    animateFor(900,(t)=>{const bump=Math.abs(Math.sin(t*Math.PI*2));cat.position.y=catStart.y+bump*.28;cat.position.z=catStart.z+bump*.12;cat.rotation.x=-bump*.25;}),
+  ]);
+  cat.position.copy(catStart);cat.rotation.set(0,0,0);
+  if(Number(lost)>0){makePenaltySprite(cat,lost);makePlateSmoke(playerIndex);}
+  setMood(cat,'sad');
+  await sleep(700); // let the tear-face and the 1.2 s penalty label read on camera
+}
+async function managerGoHome(){
+  setMood(managerCat,'idle');
+  const from=managerCat.position.clone();
+  await animateFor(420,(t)=>{managerCat.position.lerpVectors(from,MANAGER_HOME,easeInOut(t));});
 }
 async function playManagerAttack(playerIndex, lost, state) {
   const cat=playerCats[playerIndex]; if(!cat)return;
-  setMood(cat,'sad'); setMood(managerCat,'angry');
-  const start=managerCat.position.clone(); const target=new THREE.Vector3(cat.position.x-.7,.11,cat.position.z-.85);
-  const began=performance.now();
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/420);managerCat.position.lerpVectors(start,target,easeInOut(t));managerCat.rotation.y=-.25+Math.sin(t*Math.PI)*.5;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
-  const catStart=cat.position.clone(); const hitStart=performance.now();
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-hitStart)/390);cat.position.y=catStart.y+Math.abs(Math.sin(t*Math.PI*4))*.2;cat.rotation.z=Math.sin(t*Math.PI*4)*.16;managerCat.rotation.z=Math.sin(t*Math.PI*5)*.18;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
-  cat.position.copy(catStart);cat.rotation.set(0,0,0);managerCat.rotation.set(0,0,0);
-  if(Number(lost)>0){makePenaltySprite(cat,lost);makePlateSmoke(playerIndex);} await sleep(220); setMood(cat,'idle'); setMood(managerCat,'idle');
-  const retreat=managerCat.position.clone(), home=new THREE.Vector3(-5.7,0,-5.4), t0=performance.now();
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-t0)/360);managerCat.position.lerpVectors(retreat,home,easeInOut(t));if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+  return scripted(async()=>{ await spankCat(playerIndex,lost); await managerGoHome(); setMood(cat,'hungry'); });
 }
 async function playAlarmIntro() {
+  return scripted(async()=>{
   host.closest('.kitchen-scene')?.classList.add('alarm-active');
-  alarmPulseUntil=performance.now()+2200;
+  alarmPulseUntil=performance.now()+3200;
+  managerCat.position.copy(MANAGER_DOOR); managerCat.rotation.y=.9;
+  await director.door();                               // Door Event: watch the manager burst in
   setMood(managerCat,'angry');
-  managerCat.position.set(-7,0,-6.1);
-  const began=performance.now(), from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/720);managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.rotation.y=Math.sin(t*Math.PI*3)*.3;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
+  const from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
+  await Promise.all([swingPin(720),animateFor(720,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=.9*(1-t)+Math.sin(t*Math.PI*3)*.3;})]);
   managerCat.rotation.y=0;
-  for(let i=0;i<3;i++){managerCat.rotation.y=.45;await sleep(130);managerCat.rotation.y=-.45;await sleep(130);}
-  managerCat.rotation.y=0; setMood(managerCat,'idle');
-  await sleep(180);
+  for(let i=0;i<3;i++){managerCat.rotation.y=.5;await sleep(140);managerCat.rotation.y=-.5;await sleep(140);} // looks left and right
+  managerCat.rotation.y=0;
+  await sleep(160);
   host.closest('.kitchen-scene')?.classList.remove('alarm-active');
+  });
 }
+// ---------------------------------------------------------------------------
+// V4.1 alarm flow: (1) siren + questions, (2) after ALL answers, one combined
+// performance: manager bursts in, hiders duck into boxes together, then the
+// manager spanks every exposed cat in player order (0.8 s apart).
+// ---------------------------------------------------------------------------
+async function playAlarmSiren(state) {
+  return scripted(async()=>{
+    host.closest('.kitchen-scene')?.classList.add('alarm-active');
+    alarmPulseUntil=performance.now()+1600;
+    if(director.mode!=='overview') await director.overview();
+    (state?.players||[]).forEach((p,i)=>{ if(playerCats[i]) setMood(playerCats[i], p.pos<=8?'surprised':'smug'); });
+    await sleep(1200);
+  });
+}
+function makeHideBox(cat){
+  const hideBox=new THREE.Group(); const cardboard=mat('#bd9067');
+  box(hideBox,[.86,.68,.72],[0,.35,0],cardboard);
+  const lid=box(hideBox,[.92,.07,.35],[0,.72,-.2],mat('#d4aa7c')); lid.rotation.x=-.3;
+  box(hideBox,[.1,.68,.74],[-.42,.35,0],cardboard);
+  hideBox.position.set(cat.position.x,.1,cat.position.z); hideBox.scale.setScalar(.01); scene.add(hideBox);
+  hideBox.userData.lid=lid; return hideBox;
+}
+async function playAlarmResolution(batch, state) {
+  const hides=[...new Set(batch?.hides||[])].filter(i=>playerCats[i]).sort((a,b)=>a-b);
+  const penalties=[...(batch?.penalties||[])].filter(p=>playerCats[p.playerIndex]).sort((a,b)=>a.playerIndex-b.playerIndex);
+  return scripted(async()=>{
+    host.closest('.kitchen-scene')?.classList.add('alarm-active');
+    alarmPulseUntil=performance.now()+2600+penalties.length*2600;
+    // 1) Door Event: manager bursts in with the rolling pin and looks around.
+    managerCat.position.copy(MANAGER_DOOR); managerCat.rotation.y=.9;
+    await director.door();
+    setMood(managerCat,'angry');
+    const from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
+    await Promise.all([swingPin(720,1),animateFor(720,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=.9*(1-t);})]);
+    for(let i=0;i<2;i++){managerCat.rotation.y=.55;await sleep(150);managerCat.rotation.y=-.55;await sleep(150);}
+    managerCat.rotation.y=0;
+    // 2) Everyone who used a hide card ducks into a box at the same time (shaking with fear).
+    const boxes=[];
+    if(hides.length){
+      await director.overview();
+      hides.forEach(i=>{const cat=playerCats[i]; setMood(cat,'scared'); boxes.push({cat,box:makeHideBox(cat),scale:cat.scale.clone(),home:cat.position.clone()});});
+      await animateFor(700,(t)=>{boxes.forEach(b=>{b.box.scale.setScalar(Math.max(.01,easeInOut(clamp01(t*1.6))));b.cat.scale.copy(b.scale).multiplyScalar(1-.3*clamp01((t-.3)/.5));b.box.userData.lid.rotation.x=-.3+clamp01((t-.6)/.4)*.32;b.cat.position.x=b.home.x+Math.sin(t*50)*.03;});});
+    }
+    // 3) Spank every exposed cat in player order, 0.8 s between cats.
+    for(let k=0;k<penalties.length;k++){
+      await spankCat(penalties[k].playerIndex,penalties[k].lost);
+      if(k<penalties.length-1) await sleep(800);
+    }
+    if(!penalties.length){ setMood(managerCat,'idle'); await sleep(400); }
+    // 4) Manager leaves; hiders pop out relieved.
+    await Promise.all([managerGoHome(), boxes.length?director.overview():Promise.resolve()]);
+    if(boxes.length){
+      await animateFor(450,(t)=>{boxes.forEach(b=>{b.box.userData.lid.rotation.x=.02-t*.9;b.cat.scale.copy(b.scale).multiplyScalar(.7+.3*t);b.cat.position.y=.11+Math.sin(t*Math.PI)*.3;b.cat.position.x=b.home.x;});});
+      boxes.forEach(b=>{b.cat.scale.copy(b.scale);b.cat.position.copy(b.home);scene.remove(b.box);disposeTree(b.box);setMood(b.cat,'happy');});
+      await sleep(300);
+    }
+    activeCats().forEach(c=>setMood(c,'hungry'));
+    host.closest('.kitchen-scene')?.classList.remove('alarm-active');
+    alarmPulseUntil=0;
+  });
+}
+
+// V4.1 3-sided die (1,1,2,2,3,3) that tumbles above the active cat and lands on the real roll.
+const dieFaceTextures={};
+function dieFace(n){
+  if(dieFaceTextures[n]) return dieFaceTextures[n];
+  const cv=document.createElement('canvas'); cv.width=cv.height=128; const c=cv.getContext('2d');
+  c.fillStyle='#fffaf1'; c.beginPath(); c.roundRect(4,4,120,120,22); c.fill(); c.strokeStyle='#e8cbb0'; c.lineWidth=6; c.stroke();
+  c.fillStyle='#c97848'; ({1:[[64,64]],2:[[38,38],[90,90]],3:[[34,34],[64,64],[94,94]]})[n].forEach(([x,y])=>{c.beginPath();c.arc(x,y,13,0,Math.PI*2);c.fill();});
+  const tx=new THREE.CanvasTexture(cv); tx.colorSpace=THREE.SRGBColorSpace; tx.userData={shared:true}; return dieFaceTextures[n]=tx;
+}
+async function playDiceRoll(playerIndex, value) {
+  const cat=playerCats[playerIndex]; if(!cat) return;
+  const v=[1,2,3].includes(Number(value))?Number(value):1;
+  // BoxGeometry face order: +x,-x,+y(top),-y,+z(front),-z. Top and front both show the real value.
+  const faces=[1,2,v,3,v,2].map(n=>new THREE.MeshStandardMaterial({map:dieFace(n),roughness:.45}));
+  const die=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),faces); die.castShadow=true;
+  const base=cat.position.clone(); die.position.set(base.x,2.9,base.z+.2); scene.add(die);
+  const spinX=Math.PI*2*(2+Math.floor(Math.random()*2)), spinZ=Math.PI*2*(1+Math.floor(Math.random()*2));
+  await animateFor(850,(t)=>{const e=easeInOut(t);die.rotation.set(spinX*e,(1-e)*2.4,spinZ*e);die.position.y=2.9+Math.sin(t*Math.PI)*.8;});
+  die.rotation.set(0,0,0);
+  await animateFor(260,(t)=>{die.scale.setScalar(1+.25*Math.sin(t*Math.PI));});
+  await sleep(380);
+  scene.remove(die); die.geometry.dispose(); faces.forEach(m=>m.dispose());
+}
+
 async function playTake(playerIndex) {
   const cat=playerCats[playerIndex]; if(!cat)return;
+  const before=window.treatHeistState;   // still the pre-take state while game.js awaits this
+  const name=before?.pending_dessert?.name||before?.board?.[before.players?.[playerIndex]?.pos]?.name||'小魚乾';
+  const slot=Math.min(1,before?.players?.[playerIndex]?.desserts?.length||0);
+  return scripted(async()=>{
+  if(director.mode!=='follow') await followCat(cat);
   setMood(cat,'smug'); const origin=cat.position.clone();
-  const began=performance.now();
-  await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/520);cat.position.y=origin.y+Math.sin(t*Math.PI)*.48;cat.rotation.z=Math.sin(t*Math.PI*2)*.12;if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
-  cat.position.copy(origin);cat.rotation.set(0,0,0);makeConfetti(cat.position.clone().add(new THREE.Vector3(0,1.5,0)),22);setMood(cat,'idle');
+  const treat=new THREE.Group(); const color=mat(dessertColor(name));
+  if(name==='巧克力') box(treat,[.36,.16,.28],[0,0,0],color); else if(name==='鯛魚燒') sphere(treat,.2,[0,0,0],color,[1.2,.5,.7]); else sphere(treat,.2,[0,0,0],color,[1.3,.25,.55]);
+  treat.position.set(origin.x,origin.y+1.2,origin.z+.45); scene.add(treat);
+  await animateFor(520,(t)=>{cat.position.y=origin.y+Math.sin(t*Math.PI)*.48;cat.rotation.z=Math.sin(t*Math.PI*2)*.12;treat.position.y=cat.position.y+1.2;treat.rotation.y=t*6;});
+  cat.position.copy(origin);cat.rotation.set(0,0,0);
+  makeConfetti(cat.position.clone().add(new THREE.Vector3(0,1.5,0)),22);
+  // Smugly carries the treat to its own plate while the camera pulls back to Overview.
+  const plate=plateGroups[playerIndex];
+  const dest=plate.localToWorld(new THREE.Vector3(slot===0?-.38:.38,.3,0));
+  const start=treat.position.clone();
+  await Promise.all([director.overview(),animateFor(760,(t)=>{const e=easeInOut(t);treat.position.lerpVectors(start,dest,e);treat.position.y+=Math.sin(t*Math.PI)*2.2;treat.rotation.y=6+t*8;})]);
+  scene.remove(treat); disposeTree(treat);
+  makeConfetti(dest.clone(),14);
+  setMood(cat,'happy'); await sleep(350); setMood(cat,'hungry');
+  });
 }
 async function playPenaltyBatch(penalties, state) {
   for(let i=0;i<penalties.length;i++) {
@@ -511,39 +758,101 @@ async function playPenaltyBatch(penalties, state) {
   }
 }
 async function playStart(state) {
-  const doorStart=new THREE.Vector3(-8.7,.11,-5.7);
-  for(let i=0;i<playerCats.length;i++) {
-    const cat=playerCats[i]; const destination=tileSlot(1,i,state.players);
-    cat.position.copy(doorStart); cat.position.x-=i*.32; cat.rotation.x=-.12; setMood(cat,'scared');
-    const origin=cat.position.clone(), began=performance.now();
-    await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/650);cat.position.lerpVectors(origin,destination,easeInOut(t));cat.position.y+=Math.sin(t*Math.PI)*.12;cat.rotation.z=Math.sin(t*Math.PI*4)*.035;if(t<1)requestAnimationFrame(tick);else{cat.position.copy(destination);cat.rotation.set(0,0,0);resolve();}};requestAnimationFrame(tick);});
-    setMood(cat,'hungry'); if(i<playerCats.length-1)await sleep(160);
+  return scripted(async()=>{
+  const cats=activeCats();
+  const doorStart=new THREE.Vector3(-9.3,.11,-6.2);
+  cats.forEach((cat,i)=>{cat.position.copy(doorStart);cat.position.x-=i*.3;cat.visible=false;cat.rotation.set(0,0,0);});
+  await director.door();                               // Door Event: cats sneak in
+  // 1) tiptoe through the door one after another
+  for(let i=0;i<cats.length;i++) {
+    const cat=cats[i]; cat.visible=true; setMood(cat,'scared');
+    const origin=cat.position.clone(), inside=new THREE.Vector3(-7.4+i*.75,.11,-4.6+i*.35);
+    await animateFor(520,(t)=>{cat.position.lerpVectors(origin,inside,easeInOut(t));cat.position.y=.11+Math.abs(Math.sin(t*Math.PI*3))*.08;cat.rotation.z=Math.sin(t*Math.PI*4)*.05;cat.rotation.x=-.12;});
+    cat.rotation.set(0,0,0);
   }
-}
-
-async function playFinish() {
-  const promises=playerCats.map(async(cat,i)=>{
-    setMood(cat,'smug'); const origin=cat.position.clone(); const destination=new THREE.Vector3(-8.5+i*.65,.11,-5.65);
-    const began=performance.now();
-    await new Promise(resolve=>{const tick=now=>{const t=clamp01((now-began)/1100);cat.position.lerpVectors(origin,destination,easeInOut(t));cat.position.y+=Math.sin(t*Math.PI*4)*.13;cat.rotation.y=-.35;cat.rotation.z=Math.sin(t*Math.PI*7)*.08;(cat.userData.frontPaws||[]).forEach(paw=>{paw.rotation.x=.55*Math.sin(t*Math.PI*5);});if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);});
-    cat.position.copy(destination);cat.rotation.set(0,0,0);(cat.userData.frontPaws||[]).forEach(paw=>paw.rotation.set(0,0,0));setMood(cat,'idle');
+  // 2) pull back to Overview while they creep to the start tile
+  const origins=cats.map(c=>c.position.clone()), dests=cats.map((_,i)=>tileSlot(1,i,state.players));
+  await Promise.all([director.overview(),animateFor(900,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],dests[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*4))*.08;});})]);
+  cats.forEach((cat,i)=>{cat.position.copy(dests[i]);cat.rotation.set(0,0,0);setMood(cat,'hungry');});
   });
-  await Promise.all(promises);
+}
+async function playFinish() {
+  return scripted(async()=>{
+  const cats=activeCats();
+  if(director.mode!=='overview') await director.overview();
+  cats.forEach(cat=>setMood(cat,'happy'));
+  const rub=(cat,t)=>{(cat.userData.frontPaws||[]).forEach((paw,i)=>{paw.rotation.z=(i===0?1:-1)*(.85+.15*Math.sin(t*Math.PI*10));paw.rotation.x=-.25;});};
+  // 1) waddle off the board towards the door
+  let origins=cats.map(c=>c.position.clone());
+  let mids=cats.map((_,i)=>new THREE.Vector3(-4.6+i*.7,.11,-4.3+i*.25));
+  await animateFor(1000,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],mids[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*5))*.1;cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);});});
+  // 2) Door Event: full, belly-rubbing cats leave through the kitchen door
+  await director.door();
+  origins=cats.map(c=>c.position.clone());
+  const exits=cats.map((_,i)=>new THREE.Vector3(-9.6-i*.15,.11,-6.6));
+  await animateFor(1300,(t)=>{cats.forEach((cat,i)=>{const k=clamp01(t*1.25-i*.12);cat.position.lerpVectors(origins[i],exits[i],easeInOut(k));cat.position.y+=Math.abs(Math.sin(k*Math.PI*4))*.1;cat.rotation.y=-.6;cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);if(k>=.98)cat.visible=false;});});
+  cats.forEach(cat=>{cat.rotation.set(0,0,0);(cat.userData.frontPaws||[]).forEach(paw=>paw.rotation.set(0,0,0));setMood(cat,'hungry');});
+  });
 }
 
+let alarmMix=0;
 function updateEffects(now) {
   for(const fx of [...activeFx]) if(!fx.update(now)) activeFx.delete(fx);
-  if(now<alarmPulseUntil) { const pulse=.5+.5*Math.sin(now*.018);alarmLight.intensity=12*pulse;sirenGroup.rotation.y+=.08;sirenBulb.material.emissive=new THREE.Color('#ff2929');sirenBulb.material.emissiveIntensity=.7+pulse; }
-  else {alarmLight.intensity=0;sirenGroup.rotation.y+=.008;}
+  // V4.1 idle life: random blinks (texture swap only, mood unchanged).
+  if(!updateEffects.nextBlink) updateEffects.nextBlink=new Map();
+  playerCats.concat([managerCat]).forEach(cat=>{
+    if(!cat.visible) return;
+    const nb=updateEffects.nextBlink; const at=nb.get(cat)??(now+1500+Math.random()*3000);
+    const mood=cat.userData.mood;
+    if(!['hungry','idle','smug'].includes(mood)) { nb.set(cat,at); return; }
+    if(now>=at && !cat.userData.blinking){ cat.userData.blinking=true; cat.userData.faceMaterial.map=createFaceTexture(cat.userData.kind,cat.userData.manager,'blink'); nb.set(cat,now+140); }
+    else if(now>=at && cat.userData.blinking){ cat.userData.blinking=false; cat.userData.faceMaterial.map=createFaceTexture(cat.userData.kind,cat.userData.manager,cat.userData.mood); nb.set(cat,now+2200+Math.random()*3500); }
+    else nb.set(cat,at);
+  });
+  const alarmOn=now<alarmPulseUntil||sirenWaiting;
+  if(alarmOn) { const pulse=.5+.5*Math.sin(now*.018);alarmLight.intensity=14*pulse;sirenGroup.rotation.y+=.08;sirenBulb.material.emissive.set('#ff2929');sirenBulb.material.emissiveIntensity=.7+pulse; }
+  else {alarmLight.intensity=0;sirenGroup.rotation.y+=.008;sirenBulb.material.emissiveIntensity=0;}
+  // Warm afternoon light shifts towards red during an alarm, then eases back.
+  alarmMix+=((alarmOn?1:0)-alarmMix)*.08;
+  hemiLight.color.copy(HEMI_SKY).lerp(HEMI_ALARM,alarmMix*.55);
+  keyLight.intensity=KEY_BASE*(1-.35*alarmMix);
 }
 
 function resize() {
   const width=host.clientWidth || 900, height=host.clientHeight || 430;
-  camera.aspect=width/height; camera.updateProjectionMatrix(); renderer.setSize(width,height,false);
+  director.setAspect(width/height); renderer.setSize(width,height,false);
 }
 const resizeObserver=new ResizeObserver(resize); resizeObserver.observe(host); resize();
 window.addEventListener('resize',resize);
-function animate(now=0) { requestAnimationFrame(animate); updateEffects(now); renderer.render(scene,camera); }
+function animate(now=0) { requestAnimationFrame(animate); updateEffects(now); director.update(now); renderer.render(scene,camera); }
 animate();
-window.TreatHeist3D={updateState,getTileSlotPosition,playStart,playMove:async(playerIndex,from,to,steps,state)=>{const cat=playerCats[playerIndex];if(cat)await animateCatMove(cat,tileSlot(from,playerIndex,state.players),tileSlot(to,playerIndex,state.players),steps,playerIndex,state.players);},playTake,playHide,playManagerAttack,playPenaltyBatch,playAlarmIntro,playBoxSearch,playFinish};
+// V4.0: lock the roll button (and every other game button) while the camera is moving.
+// Capture-phase listener runs before game.js handlers, so clicks/Enter are swallowed.
+(()=>{ const style=document.createElement('style'); style.dataset.v4='camera-lock';
+  style.textContent='body[data-camera-moving] #roll-btn,body[data-camera-moving] .modal-actions button{pointer-events:none;opacity:.55;filter:saturate(.7)}';
+  document.head?.appendChild(style); })();
+director.onMovingChange((moving)=>{ document.body.toggleAttribute('data-camera-moving',moving); });
+window.addEventListener('click',(event)=>{
+  if(!director.moving) return;
+  const button=event.target.closest?.('#roll-btn,.modal-actions button');
+  if(button){ event.preventDefault(); event.stopImmediatePropagation(); }
+},true);
+async function playMove(playerIndex,from,to,steps,state){
+  const cat=playerCats[playerIndex]; if(!cat) return;
+  return scripted(async()=>{
+    await followCat(cat,true);                     // zoom in on the active cat …
+    setMood(cat,'excited');
+    await playDiceRoll(playerIndex,steps);          // V4.1: die lands on the real roll
+    setMood(cat,'hungry');
+    await animateCatMove(cat,from,to,steps,playerIndex,state.players); // … and keep tracking every hop
+  });
+}
+window.TreatHeist3D={updateState,getTileSlotPosition,playStart,
+  playMove:(playerIndex,from,to,steps,state)=>playMove(playerIndex,from,to,steps,state),
+  playTake,playHide,playManagerAttack,playPenaltyBatch,playAlarmIntro,playBoxSearch,playFinish,
+  playAlarmSiren,playAlarmResolution,playDiceRoll,setMood:(i,m)=>playerCats[i]&&setMood(playerCats[i],m),
+  camera:{ overview:()=>director.overview(), door:()=>director.door(), followPlayer:(i)=>playerCats[i]&&followCat(playerCats[i]), isMoving:()=>director.moving, get mode(){return director.mode;} },
+  version:'4.1'};
+host.closest('.kitchen-scene')?.classList.add('webgl-ready');
+document.querySelector('#three-loading')?.remove();
 if(window.treatHeistState) updateState(window.treatHeistState);

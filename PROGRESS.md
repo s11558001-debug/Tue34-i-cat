@@ -132,3 +132,187 @@
 - Flask API 測試因執行環境沒有 Flask 而跳過；嘗試安裝 Flask 時，套件索引 DNS 無法解析，因此無法在此環境補跑 API 測試。
 - 尚未完成 Windows Chrome 畫面驗收。
 - 尚未完成 Windows Chrome 實機畫面驗收。
+
+
+---
+
+# 階段四：V4.0 運鏡、光影、特效及測試（2026-12-15）
+
+本階段以 V3.2 專案為基礎，只加入運鏡、光影、特效與測試。後端規則、JSON API 與既有模型、材質、動畫全部沿用，未重新生成專案。本階段完成後即停止，不進入下一階段。
+
+## 本階段完成的功能
+
+- [x] **獨立運鏡模組** `static/camera-director.js`：不依賴 Three.js，可單獨測試。
+  - 主地圖俯視（Overview）：相機 (0, 14, 12)，注視 (0, 0, 1)，FOV 45°。
+  - 玩家行動特寫（Action Follow）：相機 (catX, 4.5, catZ + 5.5)，注視 (catX, 1.0, catZ)。
+  - 廚房門口演出（Door Event）：相機 (-1.5, 4.0, 1.5)，注視 (-5.5, 1.5, -5.5)。
+  - 每次轉場 0.7 秒（強制限制在 0.6～0.8 秒），使用 easeInOutCubic 緩動；`camera.position` 與注視點 `target` 在同一幀以同一比例插值。
+  - 轉場中途切到下一個機位時，會從目前的中間位置接續，不會跳格。
+  - 窄螢幕（寬高比 < 1.45）只把俯視鏡頭沿視線往後拉，避免兩側格子被裁掉；桌機維持規格數值。
+- [x] **各事件運鏡**：
+  - 開場：門口機位看貓咪躡手躡腳進門，再拉回俯視，同時走到起點。
+  - 擲骰移動：拉近到行動特寫，並在移動中持續跟拍每一次跳躍。
+  - 偷甜點：特寫得意跳躍與彩帶；甜點飛向自己的盤子時，鏡頭同步拉回俯視。
+  - 破紙箱：特寫翻找、老鼠逃跑、烏雲下雨，最後把紙箱丟掉。
+  - 店長警報：切到門口機位，店長拿著擀麵杖衝進來並左顧右盼；詢問躲藏卡期間回到俯視，警示燈持續旋轉。
+  - 躲藏與追打：特寫該貓咪；多隻貓依玩家順序逐一演出，每隻間隔 0.8 秒。
+  - 每回合結束：自動回到俯視（天空視角）。
+  - 結尾：先在俯視下離開棋盤，再切到門口機位，貓咪摸著肚子走出廚房門。
+- [x] **移動動作修正**：1 點輕跳一格；2 點連續兩大步；3 點改為一次飛撲直接落在第三格（原本是三次小跳）。
+- [x] **光影**：下午 2～3 點的暖色光。新增後牆窗戶與柔和光束，主光改為從窗戶方向照入並柔化陰影，另加正面補光讓特寫時的臉部清楚；警報期間整體光線逐漸偏紅，結束後恢復。
+- [x] **特效**：
+  - 偷甜點時除了紙片，再加上捲曲彩帶，甜點落盤時也會再噴一次。
+  - 被追打時店長揮擀麵杖。
+  - 扣分標籤改為依規格生成在 `catHeadY + 0.8`（catHeadY 為貓咪頭頂）。
+- [x] **操作鎖定**：鏡頭轉場期間鎖定擲骰按鈕與彈窗按鈕。用 capture 階段的點擊攔截和注入的 CSS 實作，不需要修改 `game.js`。
+- [x] **2～4 人相容**：3D 場景補上第 4 隻奶油貓與第 4 個點心盤，依人數重新排列盤子，隱藏未使用的角色。同格 4 隻貓也有各自的站位。
+- [x] **效能**：
+  - 點心盤重繪時釋放舊模型。
+  - 格子高亮改用共用材質，避免每次更新都新建材質。
+  - 暫時道具（紙箱、烏雲、老鼠、飛行甜點）結束後釋放。
+
+## 本階段發現並修正的既有問題
+
+1. **`scene3d.js` 有語法錯誤，整個 WebGL 場景根本無法載入**：老鼠尾巴材質寫成 `mat('#bd8d8a)`，少了結尾引號。之前的 `node --check static/scene3d.js` 沒有把檔案當 ES 模組解析，所以沒抓到；改成以 `.mjs` 檢查才會報錯。這很可能就是 2026-12-08「3D 完全未載入」的主因之一，不只是 CDN 連線問題。
+2. **V3 的移動動畫從未播放**：`TreatHeist3D.playMove` 把 `Vector3` 座標當成格子編號傳給 `animateCatMove`，計算出的格數是 NaN，迴圈不執行，貓咪只會在 `render()` 時直接瞬移。現在改傳格子編號。
+3. **4 人遊戲會讓 3D 場景出錯**：原本只建立 3 隻貓，第 4 位玩家的 `playerCats[3]` 是 undefined，會讓 `updateState` 中斷。
+4. **記憶體洩漏**：每次狀態更新都會新建高亮材質，舊的點心盤模型也沒有釋放。
+
+## 修改過的檔案
+
+- `static/camera-director.js`（新增）：三組機位、緩動轉場、跟拍、窄螢幕適配、轉場狀態通知。
+- `static/scene3d.js`：接上運鏡、光影、特效與上述修正；`window.TreatHeist3D` 原有的函式名稱和參數不變，另外新增 `camera` 與 `version: '4.0'`。
+- `tests/test_camera_director.mjs`（新增）：運鏡模組單元測試。
+- `tests/smoke/three-stub.mjs`、`tests/smoke/run_smoke.mjs`（新增）：以替身物件執行整個 `scene3d.js` 與每段演出的煙霧測試。
+- `README.md`、`PROGRESS.md`：更新。
+
+未修改 `app.py`、`game_logic.py`、`requirements.txt`、`static/style.css`、`static/game.js`、`static/scene3d-fallback.js`、`templates/index.html`、`tests/test_game.py`。
+
+## ⚠️ 需要手動做的一步：讓頁面載入 WebGL 場景
+
+V3.2 為了避免 CDN 失敗，已從 `templates/index.html` 移除 `scene3d.js` 的載入，所以目前上線版本只會顯示 CSS 3D 備援場景，V4.0 的運鏡不會出現。請在 `index.html` 中，**放在 `scene3d-fallback.js` 之後**加入下面這一行：
+
+```html
+<script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
+```
+
+- Three.js 能載入時：WebGL 場景會覆蓋 `window.TreatHeist3D`，並加上 `webgl-ready` 隱藏備援場景。
+- CDN 或 WebGL 失敗時：模組不會執行，備援場景照常運作，遊戲不會中斷。
+
+## 實際測試結果
+
+以下都是本次實際執行的結果：
+
+| 測試 | 指令 | 結果 |
+|---|---|---|
+| 運鏡模組單元測試 | `node --test tests/test_camera_director.mjs` | **10 項通過，0 失敗** |
+| 3D 場景煙霧測試（2／3／4 人，各 14 步） | `node tests/smoke/run_smoke.mjs` | **42 項通過，0 失敗** |
+| ES 模組語法檢查 | `cp static/scene3d.js /tmp/c.mjs && node --check /tmp/c.mjs` | 通過（原 V3.2 檔案在此檢查下**失敗**） |
+| `camera-director.js` 語法 | `node --check static/camera-director.js` | 通過 |
+| Python 語法 | `python -m py_compile game_logic.py` | 通過 |
+
+運鏡單元測試驗證了以下項目：
+- 三組機位數值與規格一致，FOV 45°。
+- 轉場時間限制在 0.6～0.8 秒。
+- 每一幀 position 與 target 的插值比例相同。
+- 單幀位移小於全程 10%，沒有硬切。
+- 跟拍會持續追蹤移動中的貓咪。
+- 中途改變機位時從中間位置接續。
+- 窄螢幕只調整俯視機位。
+- 轉場開始和結束都會發出鎖定通知。
+
+煙霧測試記錄到的機位順序為：門口 → 俯視 → 特寫 → 俯視（偷甜點）→ 特寫（紙箱）→ 門口（警報）→ 特寫（躲藏／追打）→ 俯視 → 門口（結尾）。
+
+## 未執行或未通過驗證的項目
+
+- **瀏覽器實際 WebGL 畫面**：本環境無法連到 jsDelivr（HTTP 403），沒有 Three.js 就無法渲染，所以沒有截圖驗收構圖、穿模和光影效果。煙霧測試用替身物件取代 Three.js，只能證明程式流程與機位切換不出錯，**不能代表畫面正確**。
+- **`getTileSlotPosition` 的實際座標**：煙霧測試中只確認呼叫不出錯，向量數值未驗證。
+- **原有 `tests/test_game.py` 與 Flask API 測試**：這次沒有收到 `app.py`、`tests/test_game.py`、`templates/index.html`、`static/scene3d-fallback.js` 和完整的 `static/game.js`（郵件內容被截斷），所以沒有執行，也沒有啟動 Flask、Gunicorn 或測試 Render 部署。
+- **`game.js` 的串接方式**：`roll()` 後半段被截斷，無法確認它在移動後如何呼叫 `playMove`、`playAlarmIntro`、`playPenaltyBatch`、`playFinish`。V4.0 預期的參數是 `playMove(playerIndex, 舊格號, 新格號, 步數, state)`；若實際傳的是座標，需要調整。
+
+## 尚未完成的功能
+
+- 在 Windows Chrome 實機驗收 V4.0 畫面與完整遊戲流程。
+- CSS 3D 備援場景（`scene3d-fallback.js`）沒有加入運鏡，因為這次沒有收到該檔案。
+- 警報流程目前是「店長先衝進來、再逐一詢問、再追打」。規格是「先亮警示燈並詢問，全部問完後店長才衝進來」，要調整需要修改 `game.js`。
+- 若要完全不依賴 CDN，可把 `three.module.js` 放進 `static/vendor/`，並把 import 改成本機路徑。
+- 音效。
+
+## 下一階段建議
+
+V4.0 是四個階段中的最後一個。建議接下來先做驗收修正：
+1. 加入 `index.html` 那一行並本機啟動，在 Chrome 走完一局，確認三種機位的構圖。
+2. 補上完整專案，跑原有 `tests/test_game.py` 與 Flask API 測試。
+3. 視需要調整警報流程順序，並把 Three.js 改為本機檔案。
+
+## 階段狀態
+
+**V4.0 已完成程式修改，以及能在本環境執行的單元測試與煙霧測試。** 瀏覽器實機驗收尚未完成。本階段到此停止，等待你的指示。
+
+
+---
+
+# V4.1 修正（2026-12-15，依使用者列出的 8 點）
+
+| # | 要求 | 處理方式 | 檔案 |
+|---|---|---|---|
+| 1 | 初始頁角色圖示與 3D 相符 | 頭像改由 `CatArt` 依 3D 毛色、花紋與臉部貼圖繪製；初始頁大插圖改成依人數顯示的貓咪 | `cat-art.js`、`game-v41.js` |
+| 2 | 2～4 人選擇 | 沿用既有後端（2～4 人）；`game-v41.js` 確保頁面有人數選單與 4 個名字欄，選擇後即時顯示或隱藏 | `game-v41.js` |
+| 3 | 骰子與擲出的點數一致 | 介面骰面滾動後停在伺服器回傳的 `last_roll`，改成圓點骰面，並顯示「誰擲出幾點」；3D 骰子在貓咪頭上翻滾後落在同一點數，再開始移動 | `game-v41.js`、`scene3d.js` |
+| 4 | 1 步輕跳／2 步大步／3 步飛撲 | V4.0 已完成（3 步一次飛撲到第三格），V4.1 加上擲骰後才移動 | `scene3d.js` |
+| 5 | 遊玩頁角色示意圖與 3D 相符 | 玩家卡、回合卡、棋盤小棋子、結尾冠軍都改用 `CatArt` 頭像，表情隨狀態變化（得意、滿足、警戒區害怕） | `game-v41.js` |
+| 6 | 店長用擀麵杖打人 | 店長右手改為可擺動的手臂並握著擀麵杖；追到貓咪後方，舉起後往屁股揮兩下，每下跳出「啪！」 | `scene3d.js` |
+| 7 | 問完所有人才統一演出 | 警報先亮旋轉警示燈並逐一詢問，期間不演出；最後一位回答後一次演出：店長進門 → 用躲藏卡的貓一起躲進紙箱 → 依玩家順序打屁股（間隔 0.8 秒），沒躲藏卡而被直接扣分的貓也一起被打 → 店長離開，躲的貓鬆口氣出來 | `game-v41.js`、`scene3d.js` |
+| 8 | 表情豐富一點 | 由 5 種增加到 12 種：渴望（閃亮眼、口水）、得意、滿足、興奮（星星眼）、驚訝、害怕（冷汗）、難過、大哭、失望、生氣（店長咬牙、青筋）、面無表情、眨眼；待機時會隨機眨眼 | `cat-art.js`、`scene3d.js` |
+
+另外：沒有拿取卡時，踩到甜點格會改顯示「你已沒有拿取卡，不能拿取甜點」。
+
+## 新增／修改的檔案
+
+- `static/cat-art.js`（新增）：共用貓咪繪圖，包含 12 種表情與全身頭像。
+- `templates/index.html`：在 `game.js` 之後加入 `cat-art.js`、`game-v41.js`，並以 `type="module"` 載入 `scene3d.js`；其餘內容與 Windows 換行格式不變。
+- `static/game-v41.js`（新增）：修正層，在 `game.js` 之後載入，取代擲骰、警報與甜點詢問的流程，並替換頭像。
+- `static/scene3d.js`：
+  - 臉部貼圖改用 `CatArt`，依表情快取。
+  - 新增眨眼、店長手臂與擀麵杖、「啪！」特效、3D 骰子。
+  - 新增 `playAlarmSiren`、`playAlarmResolution`、`playDiceRoll`、`setMood`，`version: '4.1'`。
+- `tests/harness/`（新增，測試專用）：
+  - `harness_app.py`：用 `game_logic.py` 依 README 的 API 重建的 Flask 測試伺服器，不是正式的 `app.py`。
+  - `index.html`、`game.harness.js`、`stub3d.js`、`run_e2e.mjs`。
+- `tests/visual/expressions.html`（新增）：表情總表。
+- `tests/smoke/run_smoke.mjs`：加入新演出。
+
+## index.html 已加入的載入順序（2026-12-15 已直接修改 `templates/index.html`）
+
+```html
+<!-- 原本的 game.js 之後 -->
+<script src="{{ url_for('static', filename='cat-art.js') }}"></script>
+<script src="{{ url_for('static', filename='game-v41.js') }}"></script>
+<!-- scene3d-fallback.js 之後（V4.0 已說明） -->
+<script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
+```
+
+## 實際測試結果（V4.1）
+
+| 測試 | 結果 |
+|---|---|
+| Chrome 端對端測試 `tests/harness/run_e2e.mjs`（Flask 測試伺服器 + 真實 Chrome） | **22 項通過，0 失敗** |
+| 3D 煙霧測試 `tests/smoke/run_smoke.mjs`（2／3／4 人，含新演出與 CatArt） | **54 項通過，0 失敗** |
+| 運鏡單元測試 `tests/test_camera_director.mjs` | **10 項通過** |
+| 表情總表截圖（5 種角色 × 12 種表情） | 已在 Chrome 繪出並人工檢視 |
+
+端對端測試確認了以下項目：
+- 初始頁和遊玩頁的頭像都已替換。
+- 選 2 人或 4 人時，名字欄位正確顯示或隱藏。
+- 骰面圓點數、「誰擲出幾點」字樣、3D `playMove` 收到的步數三者一致。
+- 警報時，前兩位回答後都沒有演出，第三位回答後才統一演出一次。
+- 躲藏名單和被打名單正確（包含沒有躲藏卡、被直接扣分的玩家），扣分金額與後端減半結果一致。
+- 沒有拿取卡時顯示正確訊息。
+- 頁面沒有 JavaScript 錯誤。
+
+## 仍未驗證或有限制
+
+- **3D 畫面仍未在瀏覽器實際看過**：本環境無法載入 Three.js CDN，所以端對端測試中的 3D 是「記錄呼叫順序的替身」，煙霧測試則是用替身物件執行。擀麵杖揮擊的角度、骰子大小、表情在 3D 上的效果，都需要在你的 Chrome 上確認。
+- **測試頁是重建的**：`tests/harness` 的伺服器和頁面依 README 和 `game.js` 用到的 ID 重建，正式的 `app.py`、`index.html` 若有不同的回傳欄位或 HTML 結構，需要再對照。
+- **修正層是過渡做法**：`game-v41.js` 透過替換全域函式運作。拿到完整的 `game.js` 後，建議把這些修改直接合併進去，就能移除修正層。
+- **CSS 3D 備援場景**沒有加入統一警報演出；`game-v41.js` 偵測到時會改為依序播放。
