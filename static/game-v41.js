@@ -264,13 +264,15 @@
     showModal({
       stamp: '🚨', eyebrow: pending.length > 1 ? `MANAGER ALERT · 還有 ${pending.length} 位要回答` : 'MANAGER ALERT · 最後一位',
       title: `${p.name}，店長要來巡查了！`,
-      text: `你在第 ${p.pos} 格（警戒區 1～8 格）。要使用唯一的躲藏卡躲進紙箱嗎？不使用就會被店長用擀麵杖打屁股，甜點分數減半。所有貓咪回答完後，店長才會衝進來。`,
+      text: `你在第 ${p.pos} 格（警戒區 1～8 格）。\n目前分數：${fmt(p.score)} 分　·　躲藏卡：${p.hide_cards} 張\n不躲的話會被店長用擀麵杖打屁股，分數減半變成 ${fmt(Number(p.score) / 2)} 分。\n全體分數：${gameState.players.map((q) => `${q.name} ${fmt(q.score)}`).join('、')}\n所有貓咪回答完後，店長才會衝進來。`,
       actions: [
         { label: '🛡️ 使用躲藏卡', primary: true, onClick: () => submitAlarm(true) },
         { label: '😿 不使用，接受風險', onClick: () => submitAlarm(false) },
       ],
     });
   }
+
+  function fmt(n) { return String(Math.round(Number(n) * 100) / 100); }
 
   /* ---------- 甜點：沒有拿取卡時顯示對應訊息 ---------- */
   const originalPromptDessert = window.promptDessert;
@@ -318,6 +320,7 @@
     #name-fields .setup-player{display:grid;grid-template-columns:38px 1fr;align-items:center;column-gap:9px;padding:10px;background:#fff9f1;border:1px solid #f0dfce;border-radius:14px;font-size:10px;color:#947660;font-weight:700}
     #name-fields .setup-cat-avatar{grid-row:span 2;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#fff0df}
     #name-fields .setup-player input{grid-column:2;margin-top:4px;padding:9px 10px;font:inherit;font-size:12px;border:1px solid #ecd9c8;border-radius:10px;background:#fff;color:#49372e;width:100%;box-sizing:border-box}
+    #modal-text{white-space:pre-line}
     .dice svg{display:block}.dice-caption{display:block;font-size:10px;color:#a0775b;min-width:72px;text-align:center}
   `;
   document.head.appendChild(style);

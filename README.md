@@ -1,4 +1,4 @@
-# 偷點心大作戰 V4.1
+# 偷點心大作戰 V4.2
 
 以 Flask + HTML/CSS/JavaScript + Three.js 製作的三人回合制 3D 互動網頁遊戲。V1.0 完成遊戲規則與網頁流程；V2.0 加入程序化 3D 後廚、十五格棋盤、三隻貓咪玩家、海盜店長與點心盤；V3.0 加入角色動畫、Canvas 表情及遊戲事件演出；V4.0 加入三組機位的平滑運鏡、午後暖色光影、彩帶等特效與自動化測試。
 
@@ -19,13 +19,7 @@
 - 動畫播放期間鎖定擲骰操作，避免回合狀態與演出重疊。
 - JSON API 與 Flask session 保存目前遊戲狀態。
 
-## 最快的玩法（Windows）
-
-直接雙擊資料夾裡的 **`啟動遊戲.bat`**：第一次會自動安裝 Flask，接著開啟瀏覽器到 <http://127.0.0.1:5000>。玩的時候不要關掉黑色視窗。
-
-> ⚠️ 不能直接雙擊 `templates/index.html`，也不能放到 GitHub Pages：這個遊戲需要 Flask 伺服器（`app.py`）提供 `/api/...`，否則畫面打不開、也不能擲骰。
-
-## Windows 本機啟動（手動）
+## Windows 本機啟動
 
 建議使用 Python 3.10 或更新版本。
 
@@ -62,7 +56,7 @@ node --test tests/test_camera_director.mjs
 node tests/smoke/run_smoke.mjs
 ```
 
-注意：API 自動化測試需要先安裝 `requirements.txt` 中的 Flask。Three.js 已改用本機的 `static/vendor/three.module.min.js`（r160），不需要網路連線；瀏覽器需支援 WebGL，不支援時會自動使用 CSS 3D 備援場景。
+注意：API 自動化測試需要先安裝 `requirements.txt` 中的 Flask。Three.js 由瀏覽器透過 jsDelivr CDN 載入，首次開啟 3D 場景需要可連線至該 CDN，且瀏覽器需支援 WebGL。
 
 ## JSON API
 
@@ -105,9 +99,6 @@ treat-heist/
 │   ├── game.js            # API 串接、畫面更新、互動流程與動畫呼叫
 │   ├── scene3d.js         # Three.js 場景、程序化模型、角色與事件動畫
 │   └── camera-director.js # V4.0 三組機位與平滑運鏡（不依賴 Three.js）
-├── docs/screenshots/      # 特效與結尾畫面截圖
-├── _舊版備份/            # 整理時從根目錄移出的另一版本檔案（目前沒有使用）
-├── 啟動遊戲.bat          # Windows 一鍵啟動
 └── tests/
     ├── test_game.py       # 規則與 API 自動化測試
     ├── test_camera_director.mjs  # V4.0 運鏡單元測試
@@ -198,3 +189,12 @@ V3.2 預設使用本機 `static/scene3d-fallback.js` 建立 CSS 3D 廚房、桌�
 python tests/harness/harness_app.py      # 另開一個終端機
 node tests/harness/run_e2e.mjs
 ```
+
+## V4.2 修正
+
+- 新貓咪模型：頭身相連，臉部貼在頭部球面上並受光照影響，四肢與尾巴都能擺動。
+- 開場、結尾與店長進場時廚房門會打開。
+- 場景擴大為甜點店全景，3D 畫面幾乎佔滿整個螢幕。
+- 移動動畫：1 步輕跳、2 步大步走、3 步蹲低後飛撲。
+- 躲藏時整隻貓躲進紙箱並闔上箱蓋。
+- 警報詢問顯示目前分數與全體分數。

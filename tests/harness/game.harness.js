@@ -138,4 +138,5 @@ function renderNameFields(){ /* 模擬 game.js 依人數重繪名字欄（真正
   const n=Number($("#player-count").value); const box=$("#name-fields"); const old=[...box.querySelectorAll("input")].map(i=>i.value);
   box.innerHTML=""; for(let i=0;i<n;i++){const k=CAT_ORDER[i];const row=document.createElement("label");row.className=`setup-player ${k}`;
   row.innerHTML=`<span class="setup-cat-avatar">${CAT_EMOJI[k]}</span>${CAT_LABEL[k]}<input id="name-${i}">`;row.querySelector("input").value=old[i]||["橘橘","灰灰","花花","奶奶"][i];box.appendChild(row);} }
-document.addEventListener("DOMContentLoaded",()=>{ renderNameFields(); $("#player-count").addEventListener("change",renderNameFields); $("#roll-btn").addEventListener("click",roll); $("#start-btn").addEventListener("click",startGame); });
+const OLD_GAMEJS=new URLSearchParams(location.search).has("oldgamejs");
+document.addEventListener("DOMContentLoaded",()=>{ if(!OLD_GAMEJS){ renderNameFields(); $("#player-count").addEventListener("change",renderNameFields);}  $("#roll-btn").addEventListener("click",roll); $("#start-btn").addEventListener("click",startGame); });

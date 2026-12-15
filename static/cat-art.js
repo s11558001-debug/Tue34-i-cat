@@ -131,45 +131,29 @@
   }
   const FUR_FACE_CACHE = { current: '#efb27a' };
 
-  /** 在 512×512 座標系畫臉，與 3D 臉部貼圖相同。
-   *  opts.bare = true：不畫底色圓臉（3D 用，臉直接貼在立體頭上，底色由頭部模型提供）。 */
+  /** 在 512×512 座標系畫臉（透明背景），與 3D 臉部貼圖相同。 */
+  /** decal=true：只畫花紋與五官（透明底），給 3D 頭部球面貼花用，顏色由 3D 毛色提供。 */
   function drawFace(c, kind, manager = false, mood = 'hungry', opts = {}) {
     const fur = manager ? FUR.manager : (FUR[kind] || FUR.orange);
-    FUR_FACE_CACHE.current = fur.face;
+    FUR_FACE_CACHE.current = opts.decal ? fur.body : fur.face;
     c.clearRect(0, 0, 512, 512);
-    if (!opts.bare) { c.fillStyle = fur.face; ell(c, 256, 262, 214, 200); }
-    // 花紋
-    if (kind === 'tabby' && !manager) {          // 額頭的「M」字紋＋兩頰條紋
-      c.strokeStyle = '#3d434b'; c.lineCap = 'round'; c.lineWidth = 13;
-      for (const [x, dx] of [[214, -10], [256, 0], [298, 10]]) { c.beginPath(); c.moveTo(x + dx, 96); c.quadraticCurveTo(x, 140, x, 178); c.stroke(); }
-      c.lineWidth = 10;
-      for (const side of [-1, 1]) for (let k = 0; k < 2; k++) { c.beginPath(); c.moveTo(256 + side * 205, 250 + k * 34); c.quadraticCurveTo(256 + side * 175, 256 + k * 34, 256 + side * 150, 248 + k * 38); c.stroke(); }
-    }
-    if (kind === 'calico' && !manager) {
-      c.save(); c.beginPath(); c.ellipse(256, 262, 214, 200, 0, 0, Math.PI * 2); c.clip();
-      c.fillStyle = '#d9824e'; ell(c, 120, 140, 110, 92, -.5);
-      c.fillStyle = '#34343a'; ell(c, 400, 132, 104, 86, .5);
-      c.restore();
-    }
-    if (kind === 'cream' && !manager) { c.fillStyle = 'rgba(214,166,104,.5)'; ell(c, 256, 120, 74, 46); }
-    // 嘴邊白毛：兩團鼓鼓的臉頰＋下巴（貓咪的 W 嘴）
-    c.fillStyle = fur.light;
-    ell(c, 222, 326, 50, 38); ell(c, 290, 326, 50, 38); ell(c, 256, 350, 34, 26);
-    // 表情放大 1.18 倍：眼睛更大、間距更開
-    c.save(); c.translate(256, 286); c.scale(1.18, 1.18); c.translate(-256, -286);
+    if (!opts.decal) { c.fillStyle = fur.face; ell(c, 256, 260, 208, 202); }
+    if (kind === 'tabby' && !manager) { c.strokeStyle = '#343b43'; c.lineWidth = 22; for (const x of [150, 205, 307, 362]) { c.beginPath(); c.moveTo(x, 92); c.quadraticCurveTo(x - 35, 175, x, 215); c.stroke(); } }
+    if (kind === 'calico' && !manager) { c.fillStyle = '#d9824e'; ell(c, 160, 120, 72, 48, -.4); c.fillStyle = '#34343a'; ell(c, 345, 115, 68, 50, .4); }
+    if (kind === 'cream' && !manager) { c.fillStyle = 'rgba(224,180,120,.45)'; ell(c, 256, 110, 90, 40); }
+    if (opts.decal) {   // 柔邊嘴部白毛，讓臉與頭部毛色自然融合
+      const g = c.createRadialGradient(256, 330, 10, 256, 330, 120);
+      g.addColorStop(0, 'rgba(255,250,240,.75)'); g.addColorStop(1, 'rgba(255,250,240,0)');
+      c.fillStyle = g; ell(c, 256, 330, 130, 90);
+    } else { c.fillStyle = 'rgba(255,255,255,.35)'; ell(c, 256, 330, 110, 70); }   // 嘴邊白毛
     drawExpression(c, mood, manager);
-    c.restore();
-    // 鬍鬚：從臉頰往外，細一點
-    c.strokeStyle = 'rgba(92,70,58,.75)'; c.lineWidth = 3.5; c.lineCap = 'round';
-    for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
-      c.beginPath(); c.moveTo(256 + side * 78, 322 + k * 12);
-      c.quadraticCurveTo(256 + side * 150, 304 + k * 16, 256 + side * 214, 300 + k * 26); c.stroke();
-    }
+    c.strokeStyle = '#6c5142'; c.lineWidth = 4;
+    for (const side of [-1, 1]) for (let k = 0; k < 2; k++) { c.beginPath(); c.moveTo(256 + side * 70, 300 + k * 22); c.lineTo(256 + side * 175, 285 + k * 35); c.stroke(); }
     if (manager) {
-      c.fillStyle = '#25272b'; ell(c, 336, 250, 78, 66, -.2);
-      c.strokeStyle = '#25272b'; c.lineWidth = 12; c.beginPath(); c.moveTo(250, 206); c.lineTo(470, 150); c.stroke();
-      c.strokeStyle = '#8e4039'; c.lineWidth = 9; c.beginPath(); c.moveTo(112, 170); c.lineTo(210, 228); c.stroke();
-      c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(134 + i * 28, 178 + i * 16); c.lineTo(154 + i * 28, 168 + i * 16); c.stroke(); }
+      c.fillStyle = '#25272b'; ell(c, 328, 240, 84, 72, -.2);
+      c.strokeStyle = '#25272b'; c.lineWidth = 12; c.beginPath(); c.moveTo(250, 200); c.lineTo(470, 150); c.stroke();
+      c.strokeStyle = '#8e4039'; c.lineWidth = 9; c.beginPath(); c.moveTo(120, 170); c.lineTo(215, 225); c.stroke();
+      c.lineWidth = 5; for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(140 + i * 28, 178 + i * 16); c.lineTo(160 + i * 28, 168 + i * 16); c.stroke(); }
     }
   }
 

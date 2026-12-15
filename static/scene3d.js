@@ -1,4 +1,4 @@
-import * as THREE from './vendor/three.module.min.js';
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import { CameraDirector } from './camera-director.js';
 
 const host = document.querySelector('#three-scene');
@@ -67,6 +67,7 @@ function roundedLabel(text, bg='#fff5e5', fg='#6b4937') {
   const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace;
   const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true})); sprite.scale.set(1.65,.42,1); return sprite;
 }
+let doorPivot=null;
 function addRoom() {
   // Warm tiled kitchen walls and floor.
   box(scene,[34,.35,30],[0,-2.05,-2],mat('#d8b99c'),false,true);
@@ -87,11 +88,16 @@ function addRoom() {
   box(scene,[3.1,2.2,1.1],[0,-.45,-8.1],mat('#d2a27c'));
   box(scene,[3.2,.15,1.2],[0,.72,-8.1],woodLight);
   for(let x=-1;x<=1;x+=1) sphere(scene,.13,[x,.83,-7.75],mat('#eee2ce'));
-  // Door to the kitchen.
-  box(scene,[2.5,4.6,.22],[-10.1,.25,-7.0],wood);
-  box(scene,[2.2,4.2,.08],[-10.1,.25,-6.85],woodLight);
-  const doorSign=roundedLabel('店長專用', '#f8dfbd','#80543d'); doorSign.position.set(-10.1,2.7,-6.77); doorSign.scale.set(1.25,.32,1); scene.add(doorSign);
-  sphere(scene,.09,[-9.35,.25,-6.72],mat('#d6a14e'));
+  // V4.2 kitchen door on a hinge (opens for the cats' entrance/exit and the manager's charge).
+  const frameMat=mat('#9c6a47');
+  box(scene,[.22,4.9,.36],[-11.42,.38,-7.0],frameMat); box(scene,[.22,4.9,.36],[-8.78,.38,-7.0],frameMat); box(scene,[2.86,.26,.36],[-10.1,2.84,-7.0],frameMat);
+  box(scene,[5.4,5.2,.3],[-14.25,.55,-7.05],mat('#efd2b4'),false,true);   // partition wall left of the door
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.4,4.55),new THREE.MeshBasicMaterial({color:'#ffdcaa'})); glow.position.set(-10.1,.4,-7.16); scene.add(glow); // warm café light beyond
+  doorPivot=new THREE.Group(); doorPivot.position.set(-11.32,0,-6.95); scene.add(doorPivot);
+  box(doorPivot,[2.44,4.55,.16],[1.22,.4,0],wood);
+  box(doorPivot,[2.1,4.1,.06],[1.22,.4,.1],woodLight);
+  const doorSign=roundedLabel('店長專用', '#f8dfbd','#80543d'); doorSign.position.set(1.22,2.1,.16); doorSign.scale.set(1.25,.32,1); doorPivot.add(doorSign);
+  sphere(doorPivot,.09,[2.1,.35,.16],mat('#d6a14e'));
   // Wall shelves and jars.
   box(scene,[5.2,.18,.62],[1.5,3.3,-9.2],wood);
   for(let i=0;i<5;i++) { const jar=cylinder(scene,.22,.25,.62,[-.35+i*.9,3.72,-9.2],mat(['#f3d4a2','#d7e4d2','#e8c4b6'][i%3],.3)); sphere(scene,.23,[-.35+i*.9,4.05,-9.2],mat('#fff0d4')); }
@@ -103,6 +109,47 @@ function addRoom() {
   box(scene,[3.85,.1,.06],[-3.2,4.6,-9.6],mat('#f3e2c8'),false,false);
   const shaft=new THREE.Mesh(new THREE.PlaneGeometry(3.6,11),new THREE.MeshBasicMaterial({color:'#fff0c8',transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
   shaft.position.set(-2.2,2.6,-5.6); shaft.rotation.set(-1.05,0,.18); scene.add(shaft);
+  // ---- V4.2 dessert-shop panorama around the prep table ----
+  const FLOOR=-1.875;
+  box(scene,[.35,12,30],[-17,3.8,-2],mat('#f3dcc2'),false,true);
+  box(scene,[.35,12,30],[17,3.8,-2],mat('#f3dcc2'),false,true);
+  for(let z=-9;z<=11;z+=2) box(scene,[34,.02,.03],[0,FLOOR+.01,z],mat('#caa384'),false,false); // floor planks
+  // wainscot along the back wall
+  box(scene,[34,1.6,.12],[0,FLOOR+.8,-9.8],mat('#d9b08b'),false,true);
+  // Right: glass dessert display case with cakes
+  box(scene,[5.2,2.1,1.8],[11.2,FLOOR+1.05,-3.2],wood);
+  box(scene,[5.0,.08,1.6],[11.2,FLOOR+2.14,-3.2],woodLight);
+  const caseGlass=new THREE.Mesh(new THREE.BoxGeometry(5.0,1.5,1.6),new THREE.MeshStandardMaterial({color:'#e8f4f4',transparent:true,opacity:.22,roughness:.05,metalness:.1}));
+  caseGlass.position.set(11.2,FLOOR+2.93,-3.2); scene.add(caseGlass);
+  box(scene,[5.0,.06,1.6],[11.2,FLOOR+3.68,-3.2],woodLight);
+  const cakeColors=['#f6c2c8','#fff0d0','#7a4a36','#f3d27a','#d9eac0'];
+  for(let i=0;i<5;i++){ const x=9.3+i*.95;
+    cylinder(scene,.34,.34,.42,[x,FLOOR+2.4,-3.2],mat(cakeColors[i],.6),24);
+    cylinder(scene,.36,.36,.08,[x,FLOOR+2.64,-3.2],mat('#fffaf0',.5),24);
+    sphere(scene,.08,[x,FLOOR+2.73,-3.2],mat('#d94b52',.4));
+    cylinder(scene,.42,.42,.04,[x,FLOOR+2.18,-3.2],mat('#ffffff',.3),24); }
+  const caseSign=roundedLabel('今日甜點 SWEETS','#fff3df','#8a5a3e'); caseSign.position.set(11.2,FLOOR+4.2,-3.2); caseSign.scale.set(2.6,.55,1); scene.add(caseSign);
+  // Right front: café table and two chairs
+  const cafeTable=(x,z)=>{ cylinder(scene,.9,.9,.08,[x,FLOOR+1.55,z],woodLight,28); cylinder(scene,.08,.1,1.5,[x,FLOOR+.78,z],dark,12); cylinder(scene,.5,.5,.06,[x,FLOOR+.03,z],dark,20);
+    sphere(scene,.22,[x-.2,FLOOR+1.72,z],mat('#fff1dc',.4),[1,.35,1]); cylinder(scene,.12,.1,.22,[x+.3,FLOOR+1.72,z+.1],mat('#ffffff',.3),16);
+    for(const d of [-1,1]){ const cx=x+d*1.35; box(scene,[.9,.1,.9],[cx,FLOOR+.95,z],wood); box(scene,[.1,1.1,.9],[cx+d*.42,FLOOR+1.5,z],wood);
+      for(const a of [-.35,.35]) for(const b of [-.35,.35]) box(scene,[.07,.95,.07],[cx+a,FLOOR+.47,z+b],dark); } };
+  cafeTable(11.6,3.6);
+  cafeTable(-12.6,3.4);
+  // Left: potted plants and flour sacks
+  const plant=(x,z,s=1)=>{ cylinder(scene,.45*s,.36*s,.8*s,[x,FLOOR+.4*s,z],mat('#c9744f'),20); for(let i=0;i<6;i++){ const a=i/6*Math.PI*2; sphere(scene,.42*s,[x+Math.cos(a)*.28*s,FLOOR+1.15*s+(i%2)*.25*s,z+Math.sin(a)*.28*s],mat(i%2?'#7fa86a':'#93ba78'),[1,1.2,1],12);} };
+  plant(-15.6,-8.6,1.2); plant(15.6,-8.6,1.2); plant(15.4,8.0,1.1); plant(-15.4,8.0,1.1);
+  for(let i=0;i<3;i++) sphere(scene,.55,[-14.6+i*.9,FLOOR+.45+(i===1?.55:0),-4.6],mat('#efe3cc'),[1,.8,.75],16);
+  // Pendant lamps over the back counter (warm glow, kept out of the overview's line of sight)
+  for(const x of [-5,0,5]){
+    box(scene,[.02,2.2,.02],[x,8.1,-6.2],dark,false,false);
+    const shade=new THREE.Mesh(new THREE.ConeGeometry(.62,.55,24,1,true),new THREE.MeshStandardMaterial({color:'#e9a66e',side:THREE.DoubleSide,roughness:.6})); shade.position.set(x,6.85,-6.2); scene.add(shade);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,16,12),new THREE.MeshBasicMaterial({color:'#fff1c8'})); bulb.position.set(x,6.6,-6.2); scene.add(bulb);
+  }
+  const lampLight=new THREE.PointLight('#ffd9a8',30,18); lampLight.position.set(0,6.4,-6.2); scene.add(lampLight);
+  // Chalk menu board on the right wall
+  box(scene,[.1,2.4,3.4],[16.8,4.2,-1.5],mat('#3f4a44'),false,false);
+  const menu=roundedLabel('鯛魚燒 · 巧克力 · 小魚乾','#3f4a44','#f4eedc'); menu.position.set(16.7,4.2,-1.5); menu.scale.set(3,.75,1); menu.material.rotation=0; scene.add(menu);
   // A few kitchen details.
   const clock=cylinder(scene,.48,.48,.12,[8.1,4.2,-9.72],cream,32); clock.rotation.x=Math.PI/2;
   const clockHand=box(scene,[.04,.34,.04],[8.1,4.2,-9.62],dark,false,false); clockHand.rotation.z=.5;
@@ -239,77 +286,101 @@ function createFaceTexture(kind, manager=false, mood='hungry') {
   let texture;
   if(window.CatArt) {
     const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
-    window.CatArt.drawFace(canvas.getContext('2d'),kind,manager,mood,{bare:true});
+    window.CatArt.drawFace(canvas.getContext('2d'),kind,manager,mood);
     texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace; texture.needsUpdate=true;
   } else texture=legacyFaceTexture(kind,manager,mood);
   texture.userData={shared:true}; faceCache.set(key,texture); return texture;
 }
 
+// V4.2 cat model: one soft, chubby silhouette. A chest ruff + cheek fluff join head and body,
+// the face is a lit decal wrapped on the head sphere (no flat plane), and every limb is a pivot.
+function faceDecalTexture(kind, manager, mood) {
+  const key=`decal|${manager?'manager':kind}|${mood}`;
+  if(faceCache.has(key)) return faceCache.get(key);
+  const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=512;
+  if(window.CatArt) window.CatArt.drawFace(canvas.getContext('2d'),kind,manager,mood,{decal:true});
+  const texture=new THREE.CanvasTexture(canvas); texture.colorSpace=THREE.SRGBColorSpace; texture.anisotropy=4;
+  texture.userData={shared:true}; faceCache.set(key,texture); return texture;
+}
 function createCat(kind, name, manager=false) {
   const root=new THREE.Group();
-  const colors={orange:'#e99a60',tabby:'#858c95',calico:'#f2e8dc',cream:'#f1d7a6',manager:'#858b91'};
-  const fur=mat(manager?colors.manager:colors[kind]);
-  const lightFur=mat(kind==='tabby'?'#aeb3b8':kind==='calico'?'#fff9ef':kind==='cream'?'#fff4dc':'#f6c99e');
-  sphere(root,.58,[0,.88,0],fur,[.85,1.05,1.15]);
-  const HEAD_POS=[0,1.63,.12], HEAD_SCALE=[1.1,.96,.9];   // 頭稍微寬扁，比較像貓
-  sphere(root,.48,HEAD_POS,fur,HEAD_SCALE,32);
-  // ears
-  for(const x of [-.31,.31]) {
-    const ear=new THREE.Mesh(new THREE.ConeGeometry(.19,.48,4),fur); ear.position.set(x,2.02,.1); ear.rotation.z=x<0?.24:-.24; ear.castShadow=true; root.add(ear);
-    const inner=new THREE.Mesh(new THREE.ConeGeometry(.095,.27,4),mat('#d88f87')); inner.position.set(x,2.02,.22); inner.rotation.z=x<0?.24:-.24; root.add(inner);
-  }
-  // face texture plane
+  const rig=new THREE.Group(); root.add(rig);               // squash / lean / pitch happen on the rig
+  const colors={orange:'#e99a60',tabby:'#8a9199',calico:'#f4ece2',cream:'#f1d7a6',manager:'#858b91'};
+  const lights={orange:'#f8d6b2',tabby:'#c9ccd0',calico:'#fffaf2',cream:'#fff4dc',manager:'#c4c7cb'};
+  const key=manager?'manager':kind;
+  const fur=new THREE.MeshStandardMaterial({color:colors[key],roughness:.92});
+  const lightFur=new THREE.MeshStandardMaterial({color:lights[key],roughness:.95});
+  const pink=mat('#e59c98',.7);
+  // body (pear shape) + belly + chest ruff that bridges into the head
+  sphere(rig,.6,[0,.78,0],fur,[.95,.98,1.08],28);
+  sphere(rig,.42,[0,.72,.36],lightFur,[.88,.95,.55],24);
+  sphere(rig,.36,[0,1.2,.26],lightFur,[1.15,.62,.75],24);
+  // head with cheek fluff
+  const headY=1.66;
+  const head=new THREE.Group(); head.position.set(0,headY,.1); rig.add(head);
+  const skull=sphere(head,.5,[0,0,0],fur,[1.1,.95,.95],32);
+  for(const x of [-1,1]) sphere(head,.2,[x*.4,-.16,.16],fur,[1.05,.78,.8],18);
+  // face decal: a slightly larger sphere patch covering the front of the head, lit like the fur
   const initialMood=manager?'idle':'hungry';
-  // 臉部貼圖包在頭的前半球面上（不是平面貼紙），並跟頭一起受光，看起來才是同一顆頭
-  const faceMaterial=new THREE.MeshStandardMaterial({map:createFaceTexture(kind,manager,initialMood),transparent:true,roughness:.82,
-    depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
-  const FACE_PHI=1.95, FACE_THETA0=.42, FACE_THETA=1.95;
-  const face=new THREE.Mesh(new THREE.SphereGeometry(.484,40,24,-Math.PI/2-FACE_PHI/2+Math.PI,FACE_PHI,FACE_THETA0,FACE_THETA),faceMaterial);
-  face.position.set(...HEAD_POS); face.scale.set(...HEAD_SCALE); face.renderOrder=2; root.add(face);
-  // legs and paws
-  for(const x of [-.32,.32]) {
-    const z=-.28;
-    cylinder(root,.12,.14,.48,[x,.38,z],fur,14);
-    sphere(root,.15,[x,.17,z+.035],lightFur,[1,.55,1.15]);
+  const faceMaterial=new THREE.MeshStandardMaterial({map:faceDecalTexture(kind,manager,initialMood),transparent:true,alphaTest:.04,roughness:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+  const decal=new THREE.Mesh(new THREE.SphereGeometry(.5*1.015,40,32,Math.PI/2-1.05,2.1,Math.PI/2-1.0,2.0),faceMaterial);
+  decal.scale.set(1.1,.95,.95); decal.renderOrder=2; head.add(decal);
+  // ears (rounded cones, pink inside) — parented to the head so they move with it
+  const ears=[];
+  for(const x of [-1,1]) {
+    const ear=new THREE.Group(); ear.position.set(x*.3,.36,-.02); ear.rotation.z=-x*.32; head.add(ear);
+    const outer=new THREE.Mesh(new THREE.ConeGeometry(.19,.4,20),fur); outer.position.y=.12; outer.castShadow=true; ear.add(outer);
+    const inner=new THREE.Mesh(new THREE.ConeGeometry(.11,.26,16),pink); inner.position.set(0,.08,.07); inner.scale.z=.45; ear.add(inner);
+    ears.push(ear);
   }
-  // Front paws are separate pivots so the pounce animation can spread them.
+  // back legs (hip pivots) and front legs (shoulder pivots)
+  const backLegs=[];
+  for(const x of [-1,1]) {
+    const hip=new THREE.Group(); hip.position.set(x*.32,.52,-.18); rig.add(hip);
+    sphere(hip,.27,[0,-.08,0],fur,[.78,1,1.12],18);
+    sphere(hip,.16,[0,-.4,.13],lightFur,[1,.6,1.3],16);
+    backLegs.push(hip);
+  }
   const frontPaws=[];
-  for(const x of [-.36,.36]) {
-    const pivot=new THREE.Group(); pivot.position.set(x,.83,.38); root.add(pivot);
-    cylinder(pivot,.105,.13,.48,[0,-.22,.04],fur,14);
-    sphere(pivot,.14,[0,-.47,.09],lightFur,[1,.58,1.1]);
-    frontPaws.push(pivot);
+  for(const x of [-1,1]) {
+    const shoulder=new THREE.Group(); shoulder.position.set(x*.27,.92,.32); rig.add(shoulder);
+    cylinder(shoulder,.11,.12,.58,[0,-.3,0],fur,16);
+    sphere(shoulder,.14,[0,-.6,.05],lightFur,[1,.62,1.2],16);
+    frontPaws.push(shoulder);
   }
-  // curved tail
-  const points=[new THREE.Vector3(.42,.68,-.35),new THREE.Vector3(.82,.78,-.65),new THREE.Vector3(.98,1.18,-.85),new THREE.Vector3(.76,1.42,-.88)];
-  const tail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),24,.105,8,false),fur); tail.castShadow=true; root.add(tail);
+  // tail on its own pivot so it can sway
+  const tailPivot=new THREE.Group(); tailPivot.position.set(0,.5,-.52); rig.add(tailPivot);
+  const points=[new THREE.Vector3(0,0,0),new THREE.Vector3(.25,.05,-.28),new THREE.Vector3(.45,.45,-.4),new THREE.Vector3(.35,.85,-.38)];
+  const tail=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),28,.1,10,false),fur); tail.castShadow=true; tailPivot.add(tail);
+  sphere(tailPivot,.1,[.35,.85,-.38],kind==='calico'&&!manager?mat('#34343a'):fur,[1,1,1],12);
+  // coat patterns
   if(kind==='tabby'&&!manager) {
-    for(let i=0;i<3;i++) { const stripe=sphere(root,.035,[0,1.1+i*.17,.65],mat('#353b43'),[1.8,.6,.4],10); stripe.rotation.z=.3; }
+    const stripe=mat('#3d434b',.9);
+    for(let i=0;i<4;i++){ const st=sphere(rig,.6*1.01,[0,.78,0],stripe,[.95,.98,1.08],24); st.geometry.dispose(); st.geometry=new THREE.SphereGeometry(.6*1.012,24,6,Math.PI*1.18,Math.PI*.64,.55+i*.28,.07); }
+    for(const x of [-1,1]) { const st=sphere(hip0(backLegs,x),.27,[0,-.08,0],stripe,[.8,1,1.14],12); st.geometry.dispose(); st.geometry=new THREE.SphereGeometry(.275,12,4,x<0?Math.PI:0,Math.PI,.7,.12); }
   }
   if(kind==='calico'&&!manager) {
-    sphere(root,.22,[-.34,1.0,-.04],mat('#d77e4e'),[.9,.8,.8]);
-    sphere(root,.2,[.3,1.12,-.03],mat('#34343a'),[.9,.8,.8]);
-    sphere(root,.15,[-.16,1.82,-.25],mat('#d77e4e'),[1,.55,.5]);
+    sphere(rig,.3,[-.28,1.0,-.3],mat('#d77e4e',.9),[1,.75,.8],18);
+    sphere(rig,.26,[.3,.86,-.36],mat('#34343a',.9),[1,.75,.8],18);
   }
   if(manager) {
-    // Pirate eye patch, scar and baker apron.
-    const patch=sphere(root,.17,[.24,1.7,.56],dark,[1,.82,.3]);
-    const strap=box(root,[.72,.055,.055],[0,1.86,.48],dark); strap.rotation.z=-.08;
-    const scar=box(root,[.3,.035,.025],[-.22,1.42,.55],mat('#a94e49')); scar.rotation.z=-.35;
-    const apron=box(root,[.72,.65,.07],[0,.76,.53],mat('#e8e0cf')); apron.rotation.x=-.08;
-    const apronTag=roundedLabel('CHEF','#fff4df','#72523e'); apronTag.position.set(0,.82,.61); apronTag.scale.set(.55,.16,1); root.add(apronTag);
-    // V4.1: right arm on a shoulder pivot, holding the rolling pin, so it can swing down for a spanking.
-    const arm=new THREE.Group(); arm.position.set(.5,1.22,.12); arm.rotation.x=-.35; root.add(arm);
-    cylinder(arm,.1,.12,.5,[0,.22,0],fur,12); sphere(arm,.13,[0,.48,0],lightFur,[1,.8,1]);
-    const pin=cylinder(arm,.07,.07,1.05,[0,.62,.25],mat('#c08a5a'),16); pin.rotation.x=Math.PI/2;
-    for(const z of [-.32,.82]) { const h=cylinder(arm,.04,.04,.24,[0,.62,z],mat('#8b5a35'),10); h.rotation.x=Math.PI/2; }
+    const apron=box(rig,[.74,.7,.06],[0,.72,.6],mat('#efe8d8')); apron.rotation.x=-.12;
+    box(rig,[.8,.05,.05],[0,1.06,.56],mat('#efe8d8'));
+    const apronTag=roundedLabel('CHEF','#fff4df','#72523e'); apronTag.position.set(0,.78,.67); apronTag.scale.set(.55,.16,1); rig.add(apronTag);
+    // chef cap
+    cylinder(head,.3,.27,.22,[0,.46,-.02],mat('#fbf7ef'),24); sphere(head,.32,[0,.6,-.02],mat('#fbf7ef'),[1,.55,1],20);
+    // right arm on a shoulder pivot, holding the rolling pin (swings down for a spanking)
+    const arm=new THREE.Group(); arm.position.set(.5,1.15,.12); arm.rotation.x=-.35; rig.add(arm);
+    cylinder(arm,.11,.12,.5,[0,.22,0],fur,14); sphere(arm,.14,[0,.48,0],lightFur,[1,.8,1]);
+    const pin=cylinder(arm,.075,.075,1.05,[0,.62,.25],mat('#c99566'),18); pin.rotation.x=Math.PI/2;
+    for(const z of [-.32,.82]) { const h=cylinder(arm,.042,.042,.24,[0,.62,z],mat('#8b5a35'),12); h.rotation.x=Math.PI/2; }
     root.userData.pin=arm;
   }
-  const nameTag=roundedLabel(name, '#fff8e9','#654632'); nameTag.position.set(0,2.48,.1); nameTag.scale.set(1.15,.29,1); root.add(nameTag);
-  root.userData.kind=kind; root.userData.name=name; root.userData.manager=manager; root.userData.nameSprite=nameTag;
-  root.userData.faceMaterial=faceMaterial; root.userData.mood=initialMood; root.userData.frontPaws=frontPaws;
+  const nameTag=roundedLabel(name, '#fff8e9','#654632'); nameTag.position.set(0,2.62,.1); nameTag.scale.set(1.15,.29,1); root.add(nameTag);
+  Object.assign(root.userData,{kind,name,manager,nameSprite:nameTag,faceMaterial,mood:initialMood,frontPaws,backLegs,rig,head,ears,tailPivot,decal:true});
   return root;
 }
+function hip0(legs,x){ return legs[x<0?0:1]; }
 
 const playerCats=[];
 const managerCat=createCat('manager','海盜店長',true); managerCat.position.set(-5.7,0,-5.4); managerCat.scale.set(.86,.86,.86); scene.add(managerCat);
@@ -327,7 +398,7 @@ function getTileSlotPosition(tileIndex, playerIndex, players) {
   const base=tilePositions[tileIndex] || tilePositions[1];
   const group=players.filter(p=>p.pos===tileIndex).sort((a,b)=>a.id-b.id);
   const slot=Math.max(0,group.findIndex(p=>p.id===playerIndex));
-  const offsets=group.length<=3?[[-.48,.02],[.48,.02],[0,-.42]]:[[-.78,.08],[-.26,-.14],[.26,.08],[.78,-.14]];   // 4 隻同格：排成一列，避免後排被擋住
+  const offsets=group.length<=3?[[-.48,.02],[.48,.02],[0,-.42]]:[[-.5,.12],[.5,.12],[-.3,-.42],[.3,-.42]];
   const offset=offsets[slot%offsets.length];
   return new THREE.Vector3(base.x+offset[0],.11,base.z+offset[1]);
 }
@@ -398,11 +469,12 @@ const easeInOut = (t) => t < .5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
 const activeFx = new Set();
 let alarmPulseUntil = 0;
 
+function faceTextureFor(cat,mood){ return cat.userData.decal?faceDecalTexture(cat.userData.kind,cat.userData.manager,mood):createFaceTexture(cat.userData.kind,cat.userData.manager,mood); }
 function setMood(cat, mood) {
   if(!cat?.userData?.faceMaterial) return;
   if(cat.userData.mood===mood) return;
   const old=cat.userData.faceMaterial.map;
-  const texture=createFaceTexture(cat.userData.kind,cat.userData.manager,mood);
+  const texture=faceTextureFor(cat,mood);
   cat.userData.faceMaterial.map=texture; cat.userData.faceMaterial.needsUpdate=true;
   cat.userData.mood=mood;
   if(old && !old.userData?.shared) old.dispose();
@@ -415,34 +487,59 @@ function tileSlot(tileIndex, playerIndex, players) {
   }
   return pos;
 }
-function animateCatMove(cat, from, to, steps, playerIndex, players) {
+// V4.2 movement: 1 = one gentle hop, 2 = two big strides, 3 = crouch-and-pounce straight onto the 3rd tile.
+function poseReset(cat){
+  const u=cat.userData, rig=u.rig;
+  if(rig){ rig.position.set(0,0,0); rig.rotation.set(0,0,0); rig.scale.set(1,1,1); }
+  (u.frontPaws||[]).forEach(p=>p.rotation.set(0,0,0)); (u.backLegs||[]).forEach(p=>p.rotation.set(0,0,0));
+}
+function tween(ms, step){ return new Promise(resolve=>{const began=performance.now();const tick=now=>{const t=clamp01((now-began)/ms);step(t);if(t<1)requestAnimationFrame(tick);else resolve();};requestAnimationFrame(tick);}); }
+function turnTo(cat, yaw, ms=180){
+  const from=cat.rotation.y; let d=yaw-from; d=Math.atan2(Math.sin(d),Math.cos(d));
+  return tween(ms,t=>{cat.rotation.y=from+d*easeInOut(t);});
+}
+async function hopTo(cat, dest){                       // 1 step: soft little hop
+  const u=cat.userData, rig=u.rig, fp=u.frontPaws||[], bl=u.backLegs||[];
+  await tween(140,t=>{rig.scale.set(1+.1*t,1-.18*t,1+.1*t);});
+  const origin=cat.position.clone();
+  await tween(480,t=>{const e=easeInOut(t);cat.position.lerpVectors(origin,dest,e);cat.position.y=origin.y+(dest.y-origin.y)*e+Math.sin(t*Math.PI)*.5;
+    const st=Math.sin(t*Math.PI); rig.scale.set(1-.06*st,1+.12*st,1-.06*st); fp.forEach(p=>p.rotation.x=-.55*st); bl.forEach(p=>p.rotation.x=.35*st);});
+  await tween(150,t=>{const k=Math.sin(t*Math.PI);rig.scale.set(1+.1*k,1-.16*k,1+.1*k);fp.forEach(p=>p.rotation.x=0);bl.forEach(p=>p.rotation.x=0);});
+  rig.scale.set(1,1,1);
+}
+async function strideTo(cat, dest){                    // 2 steps: one big walking stride per tile
+  const u=cat.userData, rig=u.rig, fp=u.frontPaws||[], bl=u.backLegs||[];
+  const origin=cat.position.clone();
+  await tween(560,t=>{cat.position.lerpVectors(origin,dest,t);const w=Math.sin(t*Math.PI*2);
+    cat.position.y=origin.y+(dest.y-origin.y)*t+Math.abs(Math.sin(t*Math.PI*2))*.14;
+    rig.rotation.x=.14; rig.rotation.z=.06*w;
+    if(fp[0]){fp[0].rotation.x=.85*w; fp[1].rotation.x=-.85*w;} if(bl[0]){bl[0].rotation.x=-.75*w; bl[1].rotation.x=.75*w;}
+    if(u.tailPivot) u.tailPivot.rotation.z=.25*w;});
+}
+async function pounceTo(cat, dest){                    // 3 steps: crouch → leap with paws forward → land
+  const u=cat.userData, rig=u.rig, fp=u.frontPaws||[], bl=u.backLegs||[];
+  await tween(280,t=>{const e=easeInOut(t);rig.scale.set(1+.08*e,1-.25*e,1+.12*e);rig.rotation.x=-.22*e;bl.forEach(p=>p.rotation.x=-.5*e);fp.forEach(p=>p.rotation.x=.3*e);
+    if(u.tailPivot) u.tailPivot.rotation.z=Math.sin(t*Math.PI*6)*.35;});           // tail wiggle before the jump
+  const origin=cat.position.clone();
+  await tween(720,t=>{const e=easeInOut(t);cat.position.lerpVectors(origin,dest,e);cat.position.y=origin.y+(dest.y-origin.y)*e+Math.sin(t*Math.PI)*1.5;
+    const air=Math.sin(t*Math.PI);
+    rig.scale.set(1-.04*air,1-.08*air,1+.22*air);                // stretch long in the air
+    rig.rotation.x=-.22+(.62)*t;                                  // nose up on take-off → dive at landing
+    fp.forEach(p=>p.rotation.x=-1.55*Math.min(1,t*3));            // both front paws reach forward
+    bl.forEach(p=>p.rotation.x=1.15*air);});                      // back legs kick out
+  await tween(220,t=>{const k=Math.sin(t*Math.PI);rig.scale.set(1+.14*k,1-.24*k,1+.1*k);rig.rotation.x=.4*(1-t);fp.forEach(p=>p.rotation.x=-1.55*(1-t));bl.forEach(p=>p.rotation.x=0);});
+}
+async function animateCatMove(cat, from, to, steps, playerIndex, players) {
   from=Number(from); to=Number(to);
-  if(!(to>from) || !tilePositions[to]) return Promise.resolve();
-  const count=Math.max(1,to-from);
-  const total=steps===1?560:steps===2?760:820;
+  if(!(to>from) || !tilePositions[to]) return;
   const targetFor=(pos)=>tileSlot(pos,playerIndex,players);
-  let chain=Promise.resolve();
-  // V4.0: 1 = one gentle hop, 2 = two big strides, 3 = a single pounce straight onto the 3rd tile.
-  const stops=steps===3?[to]:Array.from({length:count},(_,k)=>from+1+k);
-  const segment=steps===3?total:total/count;
-  for(const pos of stops) {
-    const destination=targetFor(pos);
-    chain=chain.then(()=>new Promise(resolve=>{
-      const origin=cat.position.clone(); const began=performance.now();
-      const duration=segment;
-      const hop=steps===1?.3:steps===2?.24:.95;
-      const tick=(now)=>{
-        const t=clamp01((now-began)/duration), e=easeInOut(t);
-        cat.position.lerpVectors(origin,destination,e);
-        cat.position.y+=Math.sin(t*Math.PI)*hop;
-        cat.rotation.x=(steps===3?-.22:-.08)*Math.sin(t*Math.PI);
-        cat.rotation.z=.08*Math.sin(t*Math.PI*2);
-        (cat.userData.frontPaws||[]).forEach((paw,i)=>{paw.rotation.z=(i===0?1:-1)*(steps===3?.62:.2)*Math.sin(t*Math.PI);});
-        if(t<1) requestAnimationFrame(tick); else {cat.position.copy(destination);cat.rotation.set(0,0,0);(cat.userData.frontPaws||[]).forEach(paw=>paw.rotation.set(0,0,0));resolve();}
-      }; requestAnimationFrame(tick);
-    }));
-  }
-  return chain;
+  const face=(dest)=>turnTo(cat,Math.atan2(dest.x-cat.position.x,dest.z-cat.position.z),200);
+  if(!cat.userData.rig){ cat.position.copy(targetFor(to)); return; }
+  if(steps===3){ const d=targetFor(to); await face(d); await pounceTo(cat,d); setMood(cat,'happy'); }
+  else if(steps===2){ for(let pos=from+1;pos<=to;pos++){ const d=targetFor(pos); await face(d); await strideTo(cat,d); } }
+  else { for(let pos=from+1;pos<=to;pos++){ const d=targetFor(pos); await face(d); await hopTo(cat,d); } }
+  poseReset(cat); cat.position.copy(targetFor(to));
+  await turnTo(cat,0,220);                               // turn back to face the camera
 }
 function makeConfetti(at, amount=18) {
   const group=new THREE.Group(); group.position.copy(at); scene.add(group);
@@ -461,7 +558,7 @@ function makeConfetti(at, amount=18) {
   }
   const began=performance.now(); activeFx.add({update(now){const t=(now-began)/1150;group.children.forEach(p=>{p.position.addScaledVector(p.userData.velocity,.016);p.userData.velocity.y-=.035;p.rotation.x+=.09;p.rotation.y+=.12;});if(t>=1){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});return false;}return true;}});
 }
-const CAT_HEAD_TOP=1.63+.48;
+const CAT_HEAD_TOP=1.66+.5*.95;
 function makePenaltySprite(cat, lost) {
   const canvas=document.createElement('canvas'); canvas.width=512; canvas.height=160;
   const ctx=canvas.getContext('2d');
@@ -560,28 +657,22 @@ async function playBoxSearch(playerIndex, state) {
 async function playHide(playerIndex) {
   const cat=playerCats[playerIndex]; if(!cat)return;
   return scripted(async()=>{
-  await followCat(cat);
-  setMood(cat,'scared');
-  const hideBox=new THREE.Group();
-  const cardboard=mat('#bd9067');
-  box(hideBox,[.86,.68,.72],[0,.35,0],cardboard);
-  const lid=box(hideBox,[.92,.07,.35],[0,.72,-.2],mat('#d4aa7c')); lid.rotation.x=-.3;
-  box(hideBox,[.1,.68,.74],[-.42,.35,0],cardboard);
-  hideBox.position.set(cat.position.x,.1,cat.position.z); scene.add(hideBox);
-  const original=cat.scale.clone();
-  await animateFor(1000,(t)=>{
-    cat.scale.copy(original).multiplyScalar(t<.25?1-t*.9:.78);
-    cat.position.x=hideBox.position.x+Math.sin(t*48)*.035; cat.position.z=hideBox.position.z+Math.cos(t*44)*.025;
-    lid.rotation.x=t<.35?-.3:-.3+Math.min(1,(t-.35)/.25)*.32; // box closes over the shaking cat
-  });
-  cat.scale.copy(original); cat.position.x=hideBox.position.x; cat.position.z=hideBox.position.z; cat.position.y=.11;
-  scene.remove(hideBox); disposeTree(hideBox); setMood(cat,'hungry');
+    await followCat(cat);
+    const recs=await hideIntoBoxes([cat]);
+    await sleep(500);
+    await popOutOfBoxes(recs,'hungry');
   });
 }
 const MANAGER_HOME=new THREE.Vector3(-5.7,0,-5.4);
 const MANAGER_DOOR=new THREE.Vector3(-9.2,0,-6.3);
+const MANAGER_BEHIND_DOOR=new THREE.Vector3(-10.1,0,-8.1);
 const ARM_REST=-.35, ARM_UP=-1.25, ARM_HIT=1.55;
 /** Swing the rolling pin `hits` times (wind-up behind the head, smack forward/down). onHit fires at each impact. */
+function setDoor(open, ms=450){
+  if(!doorPivot) return Promise.resolve();
+  const from=doorPivot.rotation.y, to=open?-1.45:0;
+  return tween(ms,t=>{doorPivot.rotation.y=from+(to-from)*easeInOut(t);});
+}
 async function swingPin(ms, hits=2, onHit=()=>{}) {
   const arm=managerCat.userData.pin; if(!arm) return sleep(ms);
   let fired=0;
@@ -632,9 +723,10 @@ async function playAlarmIntro() {
   return scripted(async()=>{
   host.closest('.kitchen-scene')?.classList.add('alarm-active');
   alarmPulseUntil=performance.now()+3200;
-  managerCat.position.copy(MANAGER_DOOR); managerCat.rotation.y=.9;
+  managerCat.position.copy(MANAGER_BEHIND_DOOR); managerCat.rotation.y=0;
   await director.door();                               // Door Event: watch the manager burst in
   setMood(managerCat,'angry');
+  await setDoor(true,220); setTimeout(()=>setDoor(false,600),900);
   const from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
   await Promise.all([swingPin(720),animateFor(720,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=.9*(1-t)+Math.sin(t*Math.PI*3)*.3;})]);
   managerCat.rotation.y=0;
@@ -658,13 +750,42 @@ async function playAlarmSiren(state) {
     await sleep(1200);
   });
 }
+// V4.2 hiding: a big cardboard box appears, the cat hops in and sinks completely below the rim,
+// both top flaps fold shut and the closed box trembles. popOutOfBoxes() reverses it.
+const BOX_W=1.32, BOX_H=1.15, BOX_D=1.22;
 function makeHideBox(cat){
-  const hideBox=new THREE.Group(); const cardboard=mat('#bd9067');
-  box(hideBox,[.86,.68,.72],[0,.35,0],cardboard);
-  const lid=box(hideBox,[.92,.07,.35],[0,.72,-.2],mat('#d4aa7c')); lid.rotation.x=-.3;
-  box(hideBox,[.1,.68,.74],[-.42,.35,0],cardboard);
-  hideBox.position.set(cat.position.x,.1,cat.position.z); hideBox.scale.setScalar(.01); scene.add(hideBox);
-  hideBox.userData.lid=lid; return hideBox;
+  const g=new THREE.Group(); const cb=mat('#c4966b',.95), cbDark=mat('#a97a52',.95);
+  box(g,[BOX_W,.05,BOX_D],[0,.025,0],cbDark);
+  box(g,[BOX_W,BOX_H,.05],[0,BOX_H/2,BOX_D/2],cb); box(g,[BOX_W,BOX_H,.05],[0,BOX_H/2,-BOX_D/2],cb);
+  box(g,[.05,BOX_H,BOX_D],[BOX_W/2,BOX_H/2,0],cbDark); box(g,[.05,BOX_H,BOX_D],[-BOX_W/2,BOX_H/2,0],cbDark);
+  box(g,[.5,.04,.02],[0,BOX_H*.55,BOX_D/2+.03],mat('#8a5f3c'));             // "handle" slot
+  const flaps=[];
+  for(const side of [-1,1]){ const piv=new THREE.Group(); piv.position.set(side*BOX_W/2,BOX_H,0); g.add(piv);
+    box(piv,[BOX_W/2,.04,BOX_D],[-side*BOX_W/4,0,0],mat('#d6aa7e',.95)); piv.rotation.z=side*2.4; piv.userData.side=side; flaps.push(piv); }
+  g.position.set(cat.position.x,.1,cat.position.z); g.scale.setScalar(.01); scene.add(g);
+  g.userData.flaps=flaps; return g;
+}
+async function hideIntoBoxes(cats){
+  const recs=cats.map(cat=>({cat,box:makeHideBox(cat),home:cat.position.clone(),scale:cat.scale.clone()}));
+  recs.forEach(r=>setMood(r.cat,'scared'));
+  // box pops in while the cat trembles
+  await tween(320,t=>{recs.forEach(r=>{r.box.scale.setScalar(Math.max(.01,easeInOut(t)));r.cat.position.x=r.home.x+Math.sin(t*70)*.03;});});
+  // hop up over the rim, then drop all the way inside
+  await tween(300,t=>{recs.forEach(r=>{r.cat.position.set(r.home.x,r.home.y+Math.sin(t*Math.PI*.5)*1.35,r.home.z);r.cat.scale.copy(r.scale).multiplyScalar(1-.12*t);});});
+  await tween(380,t=>{recs.forEach(r=>{r.cat.position.y=r.home.y+1.35-(1.35+2.25)*easeInOut(t);});});
+  recs.forEach(r=>{r.cat.visible=false;});                 // fully inside: nothing of the cat shows
+  await tween(300,t=>{recs.forEach(r=>r.box.userData.flaps.forEach(f=>{f.rotation.z=f.userData.side*2.4*(1-easeInOut(t));}));});
+  await tween(650,t=>{recs.forEach(r=>{r.box.rotation.z=Math.sin(t*Math.PI*14)*.04*(1-t*.3);r.box.position.x=r.home.x+Math.sin(t*Math.PI*18)*.02;});});
+  recs.forEach(r=>{r.box.rotation.z=0;r.box.position.x=r.home.x;});
+  return recs;
+}
+async function popOutOfBoxes(recs, mood='happy'){
+  if(!recs.length) return;
+  await tween(260,t=>{recs.forEach(r=>r.box.userData.flaps.forEach(f=>{f.rotation.z=f.userData.side*2.4*easeInOut(t);}));});
+  recs.forEach(r=>{r.cat.visible=true;r.cat.scale.copy(r.scale);setMood(r.cat,mood);});
+  await tween(480,t=>{recs.forEach(r=>{r.cat.position.set(r.home.x,r.home.y-2.25+(2.25)*easeInOut(Math.min(1,t*1.4))+Math.sin(t*Math.PI)*.6,r.home.z);});});
+  await tween(260,t=>{recs.forEach(r=>{r.box.scale.setScalar(Math.max(.01,1-t));});});
+  recs.forEach(r=>{r.cat.position.copy(r.home);scene.remove(r.box);disposeTree(r.box);});
 }
 async function playAlarmResolution(batch, state) {
   const hides=[...new Set(batch?.hides||[])].filter(i=>playerCats[i]).sort((a,b)=>a-b);
@@ -673,19 +794,20 @@ async function playAlarmResolution(batch, state) {
     host.closest('.kitchen-scene')?.classList.add('alarm-active');
     alarmPulseUntil=performance.now()+2600+penalties.length*2600;
     // 1) Door Event: manager bursts in with the rolling pin and looks around.
-    managerCat.position.copy(MANAGER_DOOR); managerCat.rotation.y=.9;
+    managerCat.position.copy(MANAGER_BEHIND_DOOR); managerCat.rotation.y=0;
     await director.door();
     setMood(managerCat,'angry');
+    await setDoor(true,220);                                   // door bursts open
     const from=managerCat.position.clone(), to=new THREE.Vector3(-4.8,0,-4.2);
-    await Promise.all([swingPin(720,1),animateFor(720,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=.9*(1-t);})]);
+    await Promise.all([swingPin(760,1),animateFor(760,(t)=>{managerCat.position.lerpVectors(from,to,easeInOut(t));managerCat.position.y=Math.abs(Math.sin(t*Math.PI*5))*.1;managerCat.rotation.y=Math.atan2(to.x-from.x,to.z-from.z)*(1-t);})]);
+    setDoor(false,600);
     for(let i=0;i<2;i++){managerCat.rotation.y=.55;await sleep(150);managerCat.rotation.y=-.55;await sleep(150);}
     managerCat.rotation.y=0;
     // 2) Everyone who used a hide card ducks into a box at the same time (shaking with fear).
-    const boxes=[];
+    let boxes=[];
     if(hides.length){
       await director.overview();
-      hides.forEach(i=>{const cat=playerCats[i]; setMood(cat,'scared'); boxes.push({cat,box:makeHideBox(cat),scale:cat.scale.clone(),home:cat.position.clone()});});
-      await animateFor(700,(t)=>{boxes.forEach(b=>{b.box.scale.setScalar(Math.max(.01,easeInOut(clamp01(t*1.6))));b.cat.scale.copy(b.scale).multiplyScalar(1-.3*clamp01((t-.3)/.5));b.box.userData.lid.rotation.x=-.3+clamp01((t-.6)/.4)*.32;b.cat.position.x=b.home.x+Math.sin(t*50)*.03;});});
+      boxes=await hideIntoBoxes(hides.map(i=>playerCats[i]));
     }
     // 3) Spank every exposed cat in player order, 0.8 s between cats.
     for(let k=0;k<penalties.length;k++){
@@ -695,11 +817,7 @@ async function playAlarmResolution(batch, state) {
     if(!penalties.length){ setMood(managerCat,'idle'); await sleep(400); }
     // 4) Manager leaves; hiders pop out relieved.
     await Promise.all([managerGoHome(), boxes.length?director.overview():Promise.resolve()]);
-    if(boxes.length){
-      await animateFor(450,(t)=>{boxes.forEach(b=>{b.box.userData.lid.rotation.x=.02-t*.9;b.cat.scale.copy(b.scale).multiplyScalar(.7+.3*t);b.cat.position.y=.11+Math.sin(t*Math.PI)*.3;b.cat.position.x=b.home.x;});});
-      boxes.forEach(b=>{b.cat.scale.copy(b.scale);b.cat.position.copy(b.home);scene.remove(b.box);disposeTree(b.box);setMood(b.cat,'happy');});
-      await sleep(300);
-    }
+    if(boxes.length){ await popOutOfBoxes(boxes,'happy'); await sleep(300); }
     activeCats().forEach(c=>setMood(c,'hungry'));
     host.closest('.kitchen-scene')?.classList.remove('alarm-active');
     alarmPulseUntil=0;
@@ -764,20 +882,28 @@ async function playPenaltyBatch(penalties, state) {
 async function playStart(state) {
   return scripted(async()=>{
   const cats=activeCats();
-  const doorStart=new THREE.Vector3(-9.3,.11,-6.2);
-  cats.forEach((cat,i)=>{cat.position.copy(doorStart);cat.position.x-=i*.3;cat.visible=false;cat.rotation.set(0,0,0);});
-  await director.door();                               // Door Event: cats sneak in
-  // 1) tiptoe through the door one after another
+  const behind=new THREE.Vector3(-10.1,.11,-8.2);
+  cats.forEach((cat,i)=>{poseReset(cat);cat.position.copy(behind);cat.position.x+=(i-1)*.35;cat.visible=false;cat.rotation.set(0,0,0);});
+  await director.door();                               // Door Event: the door creaks open …
+  await setDoor(true,700);
+  // 1) … and the cats tiptoe in one after another (crouched, on tiptoes, scared)
   for(let i=0;i<cats.length;i++) {
-    const cat=cats[i]; cat.visible=true; setMood(cat,'scared');
-    const origin=cat.position.clone(), inside=new THREE.Vector3(-7.4+i*.75,.11,-4.6+i*.35);
-    await animateFor(520,(t)=>{cat.position.lerpVectors(origin,inside,easeInOut(t));cat.position.y=.11+Math.abs(Math.sin(t*Math.PI*3))*.08;cat.rotation.z=Math.sin(t*Math.PI*4)*.05;cat.rotation.x=-.12;});
-    cat.rotation.set(0,0,0);
+    const cat=cats[i]; const u=cat.userData; cat.visible=true; setMood(cat,'scared');
+    const origin=cat.position.clone(), doorway=new THREE.Vector3(-10.1,.11,-6.6), inside=new THREE.Vector3(-7.6+i*.75,.11,-4.7+i*.35);
+    cat.rotation.y=0;
+    await tween(420,t=>{cat.position.lerpVectors(origin,doorway,t);cat.position.y=.11+Math.abs(Math.sin(t*Math.PI*3))*.05;if(u.rig){u.rig.scale.set(1.04,.9,1.04);u.rig.rotation.x=.12;} (u.frontPaws||[]).forEach((p,k)=>p.rotation.x=(k?1:-1)*.45*Math.sin(t*Math.PI*3)); (u.backLegs||[]).forEach((p,k)=>p.rotation.x=(k?-1:1)*.4*Math.sin(t*Math.PI*3));});
+    await turnTo(cat,Math.atan2(inside.x-doorway.x,inside.z-doorway.z),140);
+    await tween(420,t=>{cat.position.lerpVectors(doorway,inside,easeInOut(t));cat.position.y=.11+Math.abs(Math.sin(t*Math.PI*3))*.05;(cat.userData.frontPaws||[]).forEach((p,k)=>p.rotation.x=(k?1:-1)*.45*Math.sin(t*Math.PI*3));});
+    poseReset(cat);
   }
+  setDoor(false,600);                                  // close the door quietly behind them
   // 2) pull back to Overview while they creep to the start tile
   const origins=cats.map(c=>c.position.clone()), dests=cats.map((_,i)=>tileSlot(1,i,state.players));
-  await Promise.all([director.overview(),animateFor(900,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],dests[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*4))*.08;});})]);
-  cats.forEach((cat,i)=>{cat.position.copy(dests[i]);cat.rotation.set(0,0,0);setMood(cat,'hungry');});
+  cats.forEach((c,i)=>{c.rotation.y=Math.atan2(dests[i].x-origins[i].x,dests[i].z-origins[i].z);});
+  await Promise.all([director.overview(),animateFor(900,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],dests[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*4))*.08;const fp=cat.userData.frontPaws||[];fp.forEach((p,k)=>p.rotation.x=(k?1:-1)*.5*Math.sin(t*Math.PI*4));});})]);
+  for(const cat of cats){ poseReset(cat); }
+  await Promise.all(cats.map(c=>turnTo(c,0,220)));
+  cats.forEach((cat,i)=>{cat.position.copy(dests[i]);setMood(cat,'hungry');});
   });
 }
 async function playFinish() {
@@ -790,18 +916,29 @@ async function playFinish() {
   let origins=cats.map(c=>c.position.clone());
   let mids=cats.map((_,i)=>new THREE.Vector3(-4.6+i*.7,.11,-4.3+i*.25));
   await animateFor(1000,(t)=>{cats.forEach((cat,i)=>{cat.position.lerpVectors(origins[i],mids[i],easeInOut(t));cat.position.y+=Math.abs(Math.sin(t*Math.PI*5))*.1;cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);});});
-  // 2) Door Event: full, belly-rubbing cats leave through the kitchen door
+  // 2) Door Event: the door opens and the full, belly-rubbing cats waddle out
   await director.door();
+  await setDoor(true,600);
   origins=cats.map(c=>c.position.clone());
-  const exits=cats.map((_,i)=>new THREE.Vector3(-9.6-i*.15,.11,-6.6));
-  await animateFor(1300,(t)=>{cats.forEach((cat,i)=>{const k=clamp01(t*1.25-i*.12);cat.position.lerpVectors(origins[i],exits[i],easeInOut(k));cat.position.y+=Math.abs(Math.sin(k*Math.PI*4))*.1;cat.rotation.y=-.6;cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);if(k>=.98)cat.visible=false;});});
-  cats.forEach(cat=>{cat.rotation.set(0,0,0);(cat.userData.frontPaws||[]).forEach(paw=>paw.rotation.set(0,0,0));setMood(cat,'hungry');});
+  const doorway=new THREE.Vector3(-10.1,.11,-6.6), out=new THREE.Vector3(-10.1,.11,-8.4);
+  await animateFor(1900,(t)=>{cats.forEach((cat,i)=>{const k=clamp01(t*1.3-i*.15);
+    if(k<.6){cat.position.lerpVectors(origins[i],doorway,easeInOut(k/.6));cat.rotation.y=Math.atan2(doorway.x-origins[i].x,doorway.z-origins[i].z);}
+    else {cat.position.lerpVectors(doorway,out,easeInOut((k-.6)/.4));cat.rotation.y=Math.PI;}
+    cat.position.y+=Math.abs(Math.sin(k*Math.PI*5))*.1;cat.rotation.z=Math.sin(t*Math.PI*7)*.07;rub(cat,t);if(k>=.98)cat.visible=false;});});
+  await setDoor(false,600);
+  cats.forEach(cat=>{cat.rotation.set(0,0,0);poseReset(cat);setMood(cat,'hungry');});
   });
 }
 
 let alarmMix=0;
 function updateEffects(now) {
   for(const fx of [...activeFx]) if(!fx.update(now)) activeFx.delete(fx);
+  // V4.2 idle life: tails sway and ears twitch while nobody is performing.
+  if(scriptDepth===0) playerCats.concat([managerCat]).forEach((cat,i)=>{
+    const u=cat.userData; if(!cat.visible) return;
+    if(u.tailPivot) u.tailPivot.rotation.z=Math.sin(now*.003+i*1.7)*.22;
+    if(u.ears) u.ears.forEach((e,k)=>{ const tw=Math.sin(now*.0011+i*2+k)>0.985?.25:0; e.rotation.x=-tw; });
+  });
   // V4.1 idle life: random blinks (texture swap only, mood unchanged).
   if(!updateEffects.nextBlink) updateEffects.nextBlink=new Map();
   playerCats.concat([managerCat]).forEach(cat=>{
@@ -809,8 +946,8 @@ function updateEffects(now) {
     const nb=updateEffects.nextBlink; const at=nb.get(cat)??(now+1500+Math.random()*3000);
     const mood=cat.userData.mood;
     if(!['hungry','idle','smug'].includes(mood)) { nb.set(cat,at); return; }
-    if(now>=at && !cat.userData.blinking){ cat.userData.blinking=true; cat.userData.faceMaterial.map=createFaceTexture(cat.userData.kind,cat.userData.manager,'blink'); nb.set(cat,now+140); }
-    else if(now>=at && cat.userData.blinking){ cat.userData.blinking=false; cat.userData.faceMaterial.map=createFaceTexture(cat.userData.kind,cat.userData.manager,cat.userData.mood); nb.set(cat,now+2200+Math.random()*3500); }
+    if(now>=at && !cat.userData.blinking){ cat.userData.blinking=true; cat.userData.faceMaterial.map=faceTextureFor(cat,'blink'); nb.set(cat,now+140); }
+    else if(now>=at && cat.userData.blinking){ cat.userData.blinking=false; cat.userData.faceMaterial.map=faceTextureFor(cat,cat.userData.mood); nb.set(cat,now+2200+Math.random()*3500); }
     else nb.set(cat,at);
   });
   const alarmOn=now<alarmPulseUntil||sirenWaiting;
@@ -833,7 +970,13 @@ animate();
 // V4.0: lock the roll button (and every other game button) while the camera is moving.
 // Capture-phase listener runs before game.js handlers, so clicks/Enter are swallowed.
 (()=>{ const style=document.createElement('style'); style.dataset.v4='camera-lock';
-  style.textContent='body[data-camera-moving] #roll-btn,body[data-camera-moving] .modal-actions button{pointer-events:none;opacity:.55;filter:saturate(.7)}';
+  style.textContent='body[data-camera-moving] #roll-btn,body[data-camera-moving] .modal-actions button{pointer-events:none;opacity:.55;filter:saturate(.7)}'
+    // V4.2: the WebGL dessert shop fills the screen instead of a small framed box
+    +'body:has(.webgl-ready) .app-shell{max-width:1800px;padding-left:16px;padding-right:16px}'
+    +'.webgl-ready.kitchen-scene{padding:0;border:0;background:none;box-shadow:none}'
+    +'.webgl-ready .three-scene{height:calc(100vh - 150px);min-height:560px;max-height:1000px;border-radius:22px;border:0}'
+    +'.webgl-ready .plates-area{display:none}'
+    +'@media(max-width:700px){.webgl-ready .three-scene{height:72vh;min-height:420px}}';
   document.head?.appendChild(style); })();
 director.onMovingChange((moving)=>{ document.body.toggleAttribute('data-camera-moving',moving); });
 window.addEventListener('click',(event)=>{
