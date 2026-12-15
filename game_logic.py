@@ -4,7 +4,8 @@ import random
 from typing import Any
 
 FINISH_POS = 15
-PLAYER_COUNT = 3
+MIN_PLAYER_COUNT = 2
+MAX_PLAYER_COUNT = 4
 
 
 def init_board() -> list[dict[str, Any] | None]:
@@ -34,8 +35,8 @@ def init_board() -> list[dict[str, Any] | None]:
 
 
 def init_players(names: list[str]) -> list[dict[str, Any]]:
-    colors = ["orange", "tabby", "calico"]
-    cats = ["橘貓", "虎斑貓", "三花貓"]
+    colors = ["orange", "tabby", "calico", "cream"]
+    cats = ["橘貓", "虎斑貓", "三花貓", "奶油貓"]
     players = []
     for i, name in enumerate(names):
         players.append({
@@ -63,7 +64,7 @@ def new_game(names: list[str]) -> dict[str, Any]:
         "pending_dessert": None,
         "pending_alarm": [],
         "last_roll": None,
-        "last_event": "三隻貓咪偷偷溜進後廚！準備開始偷點心。",
+        "last_event": f"{len(names)} 隻貓咪偷偷溜進後廚！準備開始偷點心。",
         "game_over": False,
         "winners": [],
         "history": [],

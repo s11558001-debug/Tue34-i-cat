@@ -1,127 +1,74 @@
-// V4.0 camera director for 偷點心大作戰.
-// Dependency-free on purpose: it only needs an object with position.set(x,y,z),
-// lookAt(x,y,z), aspect, fov and updateProjectionMatrix(), so it can be unit-tested
-// in Node without Three.js and reused by the WebGL scene.
+/* 鏡頭導演：Overview / Action Follow / Door Event 三組機位 + 平滑轉場。
+ * 與渲染方式無關：每個影格以 apply(pose) 回呼，pose = {position:[x,y,z], target:[x,y,z], fov}。
+ * position 與 target 使用「同一個」緩動進度同步插值，轉場時間固定夾在 0.6~0.8 秒。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CameraDirector = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  const MIN_DURATION = 0.6, MAX_DURATION = 0.8, DEFAULT_DURATION = 0.7;
 
-export const TRANSITION_MS = 700;          // spec: every camera move 0.6–0.8 s
-export const MIN_TRANSITION_MS = 600;
-export const MAX_TRANSITION_MS = 800;
-export const BASE_FOV = 45;
-
-// Fixed shots from the design spec (prep-table centre = origin, table top y = 0).
-export const SHOTS = Object.freeze({
-  overview: Object.freeze({ position: [0, 14, 12], target: [0, 0, 1] }),
-  door: Object.freeze({ position: [-1.5, 4.0, 1.5], target: [-5.5, 1.5, -5.5] }),
-});
-
-/** Action Follow: camera (catX, 4.5, catZ + 5.5) looking at (catX, 1.0, catZ). */
-export function actionFollowShot(catX, catZ) {
-  return { position: [catX, 4.5, catZ + 5.5], target: [catX, 1.0, catZ] };
-}
-
-export const clamp01 = (v) => Math.max(0, Math.min(1, v));
-export const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const lerp = (a, b, t) => a + (b - a) * t;
-
-/**
- * On narrow viewports the spec's overview would crop the left/right tiles,
- * so only the overview shot is pulled back along its own view line.
- * Desktop (aspect >= 1.45) uses the exact spec numbers.
- */
-export function fitShotToAspect(shot, aspect, name) {
-  if (name !== 'overview' || !(aspect > 0) || aspect >= 1.45) return shot;
-  const k = Math.min(1.75, Math.pow(1.45 / aspect, 0.9));
-  const [px, py, pz] = shot.position, [tx, ty, tz] = shot.target;
-  return {
-    position: [tx + (px - tx) * k, ty + (py - ty) * k, tz + (pz - tz) * k],
-    target: [...shot.target],
+  const POSES = {
+    overview: { position: [0, 14, 12], target: [0, 0, 1], fov: 45 },
+    door: { position: [-1.5, 4.0, 1.5], target: [-5.5, 1.5, -5.5], fov: 45 },
   };
-}
-
-export class CameraDirector {
-  constructor(camera, { duration = TRANSITION_MS, now = () => performance.now() } = {}) {
-    this.camera = camera;
-    this.duration = Math.min(MAX_TRANSITION_MS, Math.max(MIN_TRANSITION_MS, duration));
-    this.now = now;
-    // "Controller target": the look-at point that is interpolated together with position.
-    this.target = { x: 0, y: 0, z: 0 };
-    this.mode = 'overview';
-    this.shotFn = () => SHOTS.overview;
-    this.transition = null;
-    this.listeners = new Set();
-    this.snapTo('overview');
+  /* 玩家行動特寫：以貓咪座標 (catX,0,catZ) 為基準。 */
+  function actionPose(catX, catZ) {
+    return { position: [catX, 4.5, catZ + 5.5], target: [catX, 1.0, catZ], fov: 45 };
   }
 
-  get moving() { return !!this.transition; }
+  const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const clone = p => ({ position: p.position.slice(), target: p.target.slice(), fov: p.fov });
+  const clampDuration = d => Math.min(MAX_DURATION, Math.max(MIN_DURATION, Number(d) || DEFAULT_DURATION));
 
-  onMovingChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  _emit() { for (const fn of this.listeners) fn(this.moving, this.mode); }
+  class Director {
+    /* opts.apply(pose): 每影格套用；opts.now(): 毫秒時間；opts.raf(fn): 排程下一影格 */
+    constructor(opts = {}) {
+      this.apply = opts.apply || (() => {});
+      this.settle = opts.settle || (() => {});   // 轉場結束時呼叫（供渲染端重新光柵化以保持清晰）
+      this.now = opts.now || (() => performance.now());
+      this.raf = opts.raf || (fn => requestAnimationFrame(fn));
+      this.pose = clone(opts.initial || POSES.overview);
+      this.controls = { target: this.pose.target };   // 與 OrbitControls.target 對應
+      this.current = 'overview';
+      this._job = null;
+      this.apply(this.pose);
+    }
+    get position() { return this.pose.position; }
+    get target() { return this.pose.target; }
 
-  _resolveShot() {
-    const shot = this.shotFn();
-    return fitShotToAspect(shot, this.camera.aspect, this.mode);
+    /* 移到指定機位；回傳在轉場結束時 resolve 的 Promise。中途被新轉場取代時，從目前實際位置接續。 */
+    moveTo(name, pose, seconds) {
+      const duration = clampDuration(seconds);
+      if (this._job) this._job.finish();           // 取代前一個轉場（其 Promise 立刻 resolve）
+      const from = clone(this.pose), to = clone(pose);
+      this.current = name;
+      return new Promise(resolve => {
+        const start = this.now();
+        const job = { finish: () => { job.done = true; resolve(); } };
+        this._job = job;
+        const step = () => {
+          if (job.done) return;
+          const t = Math.min(1, (this.now() - start) / (duration * 1000));
+          const k = easeInOutCubic(t);
+          this.pose = {
+            position: lerp3(from.position, to.position, k),   // 同一個 k：position 與 target 同步
+            target: lerp3(from.target, to.target, k),
+            fov: lerp(from.fov, to.fov, k),
+          };
+          this.controls.target = this.pose.target;
+          this.apply(this.pose);
+          if (t >= 1) { this._job = null; this.settle(this.pose); job.finish(); return; }
+          this.raf(step);
+        };
+        this.raf(step);
+      });
+    }
+    overview(sec) { return this.moveTo('overview', POSES.overview, sec); }
+    door(sec) { return this.moveTo('door', POSES.door, sec); }
+    action(catX, catZ, sec) { return this.moveTo('action', actionPose(catX, catZ), sec); }
   }
 
-  _apply(pos, target) {
-    this.camera.position.set(pos[0], pos[1], pos[2]);
-    this.target.x = target[0]; this.target.y = target[1]; this.target.z = target[2];
-    this.camera.lookAt(this.target.x, this.target.y, this.target.z);
-  }
-
-  /** Jump without animation (used only for the very first frame). */
-  snapTo(mode, shotFn) {
-    this.mode = mode;
-    this.shotFn = shotFn || (() => SHOTS[mode]);
-    const shot = this._resolveShot();
-    this._apply(shot.position, shot.target);
-  }
-
-  /**
-   * Smoothly move to a shot. `shotFn` is re-evaluated every frame, so a follow
-   * shot keeps tracking a moving cat during the transition. Position and target
-   * are always written in the same update call (synchronous interpolation).
-   * Returns a promise that resolves when the transition ends (or is superseded).
-   */
-  goTo(mode, shotFn) {
-    const nextFn = shotFn || (() => SHOTS[mode]);
-    if (this.transition) this.transition.resolve(false);
-    const p = this.camera.position;
-    const from = { position: [p.x, p.y, p.z], target: [this.target.x, this.target.y, this.target.z] };
-    this.mode = mode;
-    this.shotFn = nextFn;
-    const to = this._resolveShot();
-    const distance = Math.hypot(...to.position.map((v, i) => v - from.position[i]))
-      + Math.hypot(...to.target.map((v, i) => v - from.target[i]));
-    if (distance < 1e-3) { this._apply(to.position, to.target); return Promise.resolve(true); }
-    return new Promise((resolve) => {
-      this.transition = {
-        from, began: this.now(), duration: this.duration,
-        resolve: (done) => { this.transition = null; this._emit(); resolve(done); },
-      };
-      this._emit();
-    });
-  }
-
-  overview() { return this.goTo('overview'); }
-  door() { return this.goTo('door'); }
-  follow(getXZ) { return this.goTo('follow', () => { const [x, z] = getXZ(); return actionFollowShot(x, z); }); }
-
-  /** Call once per animation frame. */
-  update(now = this.now()) {
-    const shot = this._resolveShot();
-    const tr = this.transition;
-    if (!tr) { this._apply(shot.position, shot.target); return; }
-    const t = clamp01((now - tr.began) / tr.duration);
-    const e = easeInOutCubic(t);
-    const pos = shot.position.map((v, i) => lerp(tr.from.position[i], v, e));
-    const target = shot.target.map((v, i) => lerp(tr.from.target[i], v, e));
-    this._apply(pos, target);
-    if (t >= 1) tr.resolve(true);
-  }
-
-  setAspect(aspect) {
-    this.camera.aspect = aspect;
-    this.camera.fov = BASE_FOV;
-    this.camera.updateProjectionMatrix();
-  }
-}
+  return { Director, POSES, actionPose, easeInOutCubic, clampDuration, MIN_DURATION, MAX_DURATION, DEFAULT_DURATION };
+});

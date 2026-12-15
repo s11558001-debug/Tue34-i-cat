@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from flask import Flask, jsonify, render_template, request, session
 from game_logic import (
-    PLAYER_COUNT, advance_turn, all_players_finished, apply_alarm_penalty,
+    MIN_PLAYER_COUNT, MAX_PLAYER_COUNT, advance_turn, all_players_finished, apply_alarm_penalty,
     current_player, finish_game_if_ready, move_player, new_game,
     public_state, resolve_alarm_trigger, roll_steps,
 )
@@ -43,13 +43,13 @@ def api_state():
 def api_new_game():
     data = request.get_json(silent=True) or {}
     names = data.get("names", ["橘橘", "灰灰", "花花"])
-    if not isinstance(names, list) or len(names) != PLAYER_COUNT:
-        return error("遊戲需要剛好三位玩家。")
+    if not isinstance(names, list) or not MIN_PLAYER_COUNT <= len(names) <= MAX_PLAYER_COUNT:
+        return error("玩家人數必須介於 2 至 4 人。")
     clean_names = [str(n).strip() for n in names]
     if any(not n for n in clean_names):
         return error("玩家名稱不可空白。")
-    if len(set(clean_names)) != PLAYER_COUNT:
-        return error("三位玩家名稱不可重複。")
+    if len(set(clean_names)) != len(clean_names):
+        return error("玩家名稱不可重複。")
     if any(len(n) > 12 for n in clean_names):
         return error("玩家名稱最多 12 個字。")
     state = new_game(clean_names)
