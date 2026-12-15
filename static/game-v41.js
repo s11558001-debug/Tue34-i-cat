@@ -77,7 +77,7 @@
   function decorateSetup() {
     if (!art()) return;
     document.querySelectorAll('.setup-player').forEach((row, i) => {
-      const kind = KIND_ORDER.find((k) => row.classList.contains(k)) || art().kindFromText(row.querySelector('.setup-cat-avatar')?.textContent) || KIND_ORDER[i];
+      const kind = chosenKinds[i] || KIND_ORDER[i];
       let avatar = row.querySelector('.setup-cat-avatar');
       if (!avatar) { avatar = document.createElement('span'); avatar.className = 'setup-cat-avatar'; row.prepend(avatar); }
       setPortrait(avatar, kind, 'hungry', 36);
@@ -87,12 +87,103 @@
     if (big && !big.dataset.portrait) {
       big.dataset.portrait = 'cats'; big.textContent = '';
       const n = Number(document.querySelector('#player-count')?.value || 3);
-      KIND_ORDER.slice(0, Math.max(2, Math.min(4, n))).forEach((k, i) => big.appendChild(portraitImg(k, i % 2 ? 'smug' : 'hungry', 92, 'setup-hero')));
+      chosenKinds.slice(0, Math.max(2, Math.min(4, n))).forEach((k, i) => big.appendChild(portraitImg(k, i % 2 ? 'smug' : 'hungry', 92, 'setup-hero')));
     }
+    if (!decorateSetup.busy) { decorateSetup.busy = true; try { buildPickers(); } finally { decorateSetup.busy = false; } }
   }
   function refreshHero() {
     const big = document.querySelector('.setup-art .big-dessert'); if (big) { delete big.dataset.portrait; } decorateSetup();
   }
+
+  /* ---------- V4.3 選貓咪：每位玩家選一隻（不可重複），開局後前端把狀態中的 color/cat 換成所選 ---------- */
+  const NAME_BY_KIND = { orange: '橘橘', tabby: '灰灰', calico: '花花', cream: '奶奶' };
+  let chosenKinds = ['orange', 'tabby', 'calico', 'cream'];
+  let assignment = null;                         // 開局時鎖定：[kind of player 0, kind of player 1, ...]
+  try { assignment = JSON.parse(sessionStorage.getItem('treatHeistKinds') || 'null'); } catch (_) { assignment = null; }
+  function remapState(state) {
+    if (!assignment || !state || !Array.isArray(state.players)) return state;
+    state.players.forEach((p, i) => {
+      const k = assignment[p.id ?? i]; if (!k) return;
+      p.color = k; p.cat = KIND_LABEL[k];
+    });
+    if (state.current_player) { const k = assignment[state.current_player.id]; if (k) { state.current_player.color = k; state.current_player.cat = KIND_LABEL[k]; } }
+    return state;
+  }
+  // 包住 fetch：/api/new-game 時鎖定所選貓咪；所有 /api/* 回傳的 state 都換成所選貓咪
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async function (input, init) {
+    const url = typeof input === 'string' ? input : (input && input.url) || '';
+    if (!/\/api\//.test(url)) return realFetch(input, init);
+    if (/\/api\/new-game/.test(url)) {
+      try {
+        const body = JSON.parse((init && init.body) || '{}');
+        const n = (body.names || []).length || Number(document.querySelector('#player-count')?.value || 3);
+        assignment = chosenKinds.slice(0, n);
+        sessionStorage.setItem('treatHeistKinds', JSON.stringify(assignment));
+      } catch (_) {}
+    }
+    if (/\/api\/quit/.test(url)) { assignment = null; try { sessionStorage.removeItem('treatHeistKinds'); } catch (_) {} }
+    const res = await realFetch(input, init);
+    if (!assignment) return res;
+    try {
+      const data = await res.clone().json();
+      if (data && data.state) remapState(data.state);
+      return new Response(JSON.stringify(data), { status: res.status, statusText: res.statusText, headers: { 'Content-Type': 'application/json' } });
+    } catch (_) { return res; }
+  };
+  function pickKind(slot, kind) {
+    const prev = chosenKinds[slot];
+    if (prev === kind) return;
+    const other = chosenKinds.indexOf(kind);
+    if (other >= 0) chosenKinds[other] = prev;                 // 被選走的貓咪互換給對方
+    chosenKinds[slot] = kind;
+    [slot, other].filter((i) => i >= 0).forEach((i) => {        // 名字若還是預設名，就跟著換
+      const input = document.querySelector('#name-' + i);
+      if (input && Object.values(NAME_BY_KIND).includes(input.value.trim())) input.value = NAME_BY_KIND[chosenKinds[i]];
+    });
+    decorateSetup(); refreshHero();
+  }
+  function buildPickers() {
+    document.querySelectorAll('#name-fields .setup-player, .name-fields .setup-player').forEach((row, i) => {
+      const kind = chosenKinds[i];
+      KIND_ORDER.forEach((k) => row.classList.toggle(k, k === kind));
+      const label = row.querySelector('.setup-label'); if (label && label.textContent !== KIND_LABEL[kind]) label.textContent = KIND_LABEL[kind];   // 只在不同時寫入，避免監看迴圈
+      let picker = row.querySelector('.cat-picker');
+      if (!picker) {
+        picker = document.createElement('div'); picker.className = 'cat-picker'; picker.setAttribute('role', 'radiogroup'); picker.setAttribute('aria-label', '選擇貓咪');
+        KIND_ORDER.forEach((k) => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'cat-pick'; b.dataset.kind = k; b.title = KIND_LABEL[k];
+          b.appendChild(portraitImg(k, 'hungry', 28));
+          b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pickKind(i, k); });
+          picker.appendChild(b);
+        });
+        row.appendChild(picker);
+      }
+      picker.querySelectorAll('.cat-pick').forEach((b) => {
+        const k = b.dataset.kind; const owner = chosenKinds.indexOf(k);
+        b.classList.toggle('selected', k === kind);
+        b.classList.toggle('taken', k !== kind && owner > -1 && owner < visibleRows());
+        b.setAttribute('aria-pressed', String(k === kind));
+      });
+    });
+  }
+  function visibleRows() { return Number(document.querySelector('#player-count')?.value || 3); }
+
+  /* ---------- V4.3 甜點圖示：emoji 換成與 3D 同款的圖 ---------- */
+  const DESSERT_SELECTORS = '.dessert-slot, .plate-food, .tile-emoji, #modal-stamp, .tile-3d strong, .dessert-props span';
+  function decorateDesserts(root = document) {
+    const D = window.DessertArt; if (!D) return;
+    root.querySelectorAll(DESSERT_SELECTORS).forEach((el) => {
+      const name = D.fromText(el.textContent); if (!name) return;
+      const size = el.id === 'modal-stamp' ? 64 : el.classList.contains('dessert-slot') ? 26 : 30;
+      el.textContent = '';
+      const img = document.createElement('img'); img.src = D.url(name, 128); img.alt = name; img.className = 'dessert-icon'; img.width = img.height = size;
+      el.appendChild(img);
+    });
+  }
+  let dessertQueued = false;
+  new MutationObserver(() => { if (dessertQueued) return; dessertQueued = true; requestAnimationFrame(() => { dessertQueued = false; decorateDesserts(); }); })
+    .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
   /* ---------- 2：2～4 人選擇（若頁面沒有就補上） ---------- */
   function watchSetup() {
@@ -117,10 +208,10 @@
     fields.dataset.v41owner = '1';
     fields.innerHTML = '';
     for (let i = 0; i < n; i++) {
-      const k = KIND_ORDER[i];
+      const k = chosenKinds[i];
       const row = document.createElement('label'); row.className = 'setup-player ' + k; row.htmlFor = 'name-' + i;
       row.innerHTML = `<span class="setup-cat-avatar"></span><span class="setup-label">${KIND_LABEL[k]}</span><input id="name-${i}" maxlength="10" autocomplete="off">`;
-      row.querySelector('input').value = old[i] || DEFAULT_NAMES[i];
+      row.querySelector('input').value = old[i] || NAME_BY_KIND[k] || DEFAULT_NAMES[i];
       fields.appendChild(row);
     }
     decorateSetup();
@@ -280,7 +371,7 @@
     const d = gameState.pending_dessert; const p = gameState.current_player; if (!d || !p) return;
     if (Number(p.take_cards) > 0) return originalPromptDessert();
     showModal({
-      stamp: '🙀', eyebrow: 'NO TAKE CARD', title: `發現${d.name}！`,
+      stamp: ({ '小魚乾': '🐟', '鯛魚燒': '🥮', '巧克力': '🍫' })[d.name] || '🙀', eyebrow: 'NO TAKE CARD', title: `發現${d.name}！`,
       text: `${p.name}，你已沒有拿取卡，不能拿取甜點。`,
       actions: [{ label: '好吧…', primary: true, onClick: () => submitDessert(false) }],
     });
@@ -321,6 +412,15 @@
     #name-fields .setup-cat-avatar{grid-row:span 2;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#fff0df}
     #name-fields .setup-player input{grid-column:2;margin-top:4px;padding:9px 10px;font:inherit;font-size:12px;border:1px solid #ecd9c8;border-radius:10px;background:#fff;color:#49372e;width:100%;box-sizing:border-box}
     #modal-text{white-space:pre-line}
+    .cat-picker{grid-column:1/-1;display:flex;gap:6px;margin-top:8px}
+    .cat-pick{width:38px;height:38px;padding:3px;border-radius:12px;border:2px solid #f0dfce;background:#fff;cursor:pointer;transition:.15s}
+    .cat-pick:hover{transform:translateY(-2px);border-color:#e9b48c}
+    .cat-pick.selected{border-color:#e98b52;background:#fff1e3;box-shadow:0 3px 8px #e98b5233}
+    .cat-pick.taken{opacity:.45}
+    .cat-pick .cat-portrait{width:28px;height:28px}
+    .dessert-icon{display:block;object-fit:contain;filter:drop-shadow(0 2px 2px #76533b33)}
+    .dessert-slot .dessert-icon{width:26px;height:26px}.plate-food .dessert-icon{width:30px;height:30px}
+    #modal-stamp .dessert-icon{width:64px;height:64px;margin:0 auto}
     .dice svg{display:block}.dice-caption{display:block;font-size:10px;color:#a0775b;min-width:72px;text-align:center}
   `;
   document.head.appendChild(style);
@@ -328,7 +428,8 @@
   // 出錯時在畫面上提示（方便截圖回報），不再「按了沒反應」
   window.addEventListener('error', (e) => { try { showToast('程式錯誤：' + (e.message || e.error)); } catch (_) {} });
   window.addEventListener('unhandledrejection', (e) => { try { showToast('程式錯誤：' + (e.reason?.message || e.reason)); } catch (_) {} });
-  const init = () => { ensurePlayerCount(); decorateSetup(); if (gameState) decorateGame(); };
+  const init = () => { ensurePlayerCount(); decorateSetup(); decorateDesserts(); if (gameState) { remapState(gameState); decorateGame(); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  window.TreatHeistV41 = { flushAlarm, get alarmBatch() { return alarmBatch; }, showDice, decorateGame, decorateSetup, version: '4.1' };
+  window.TreatHeistV41 = { get chosenKinds() { return chosenKinds.slice(); }, pickKind, get assignment() { return assignment; },
+    flushAlarm, get alarmBatch() { return alarmBatch; }, showDice, decorateGame, decorateSetup, version: '4.1' };
 })();

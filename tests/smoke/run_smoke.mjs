@@ -18,9 +18,9 @@ const modeLog=[];
 if(false&&process.env.WITH_CATART!=='0'){ const vm=await import('node:vm'); vm.runInThisContext(fs.readFileSync(path.join(root,'static/cat-art.js'),'utf8')); }
 if(process.env.WITH_CATART!=='0'){ const vm=await import('node:vm'); vm.runInThisContext(fs.readFileSync(path.join(root,'static/cat-art.js'),'utf8')); if(!window.CatArt) throw new Error('CatArt not loaded'); }
 await import(url.pathToFileURL(path.join(tmp,'scene3d.mjs')).href);
-const api=window.TreatHeist3D; if(!api||!['4.0','4.1'].includes(api.version)) throw new Error('TreatHeist3D v4 API missing');
+const api=window.TreatHeist3D; if(!api||!['4.0','4.1','4.3'].includes(api.version)) throw new Error('TreatHeist3D v4 API missing');
 const watch=setInterval(()=>{const m=api.camera.mode; if(modeLog[modeLog.length-1]!==m) modeLog.push(m);},5);
-const mkState=(n)=>({players:Array.from({length:n},(_,i)=>({id:i,name:'貓'+i,pos:1,score:3,desserts:[{name:'巧克力',score:3}],take_cards:1,hide_cards:1})),
+const mkState=(n)=>({players:Array.from({length:n},(_,i)=>({id:i,color:['calico','orange','cream','tabby'][i],name:'貓'+i,pos:1,score:3,desserts:[{name:'巧克力',score:3}],take_cards:1,hide_cards:1})),
   board:[null,...Array.from({length:15},(_,i)=>({pos:i+1,type:'dessert',name:'小魚乾'}))],current_index:0,phase:'ready',current_player:null,game_over:false,pending_dessert:{name:'鯛魚燒',score:2}});
 const results=[];
 async function step(label,fn){const t0=Date.now();try{await fn();results.push(['PASS',label,Date.now()-t0]);}catch(e){results.push(['FAIL',label,e.stack.split('\n').slice(0,3).join(' | ')]);}}

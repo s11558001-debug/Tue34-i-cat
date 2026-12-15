@@ -198,5 +198,53 @@
     return null;
   }
 
-  window.CatArt = { FUR, MOODS, drawFace, drawPortrait, portraitURL, kindFromText, version: '4.1' };
+  window.CatArt = { FUR, MOODS, drawFace, drawPortrait, portraitURL, kindFromText, version: '4.3' };
+
+  /* ---------- V4.3 甜點圖示：與 3D 模型同色同造型（俯視） ---------- */
+  const DESSERT_BY_EMOJI = { '🐟': '小魚乾', '🥮': '鯛魚燒', '🍫': '巧克力', '🍡': '鯛魚燒' };
+  function drawDessert(name, size = 64) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const c = cv.getContext('2d'); c.scale(size / 128, size / 128);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    if (name === '鯛魚燒') {
+      c.translate(64, 66); c.rotate(-0.12);
+      c.fillStyle = '#b8742c'; ell(c, 4, 4, 46, 33);                                   // crust edge
+      c.fillStyle = '#dd9b45'; ell(c, 4, 0, 43, 30);                                   // golden body
+      c.beginPath(); c.moveTo(-36, 0); c.lineTo(-60, -22); c.lineTo(-56, 0); c.lineTo(-60, 22); c.closePath(); c.fill();   // tail fan
+      c.strokeStyle = '#b8742c'; c.lineWidth = 3; c.beginPath(); c.moveTo(-50, -12); c.lineTo(-40, 0); c.lineTo(-50, 12); c.stroke();
+      c.strokeStyle = '#c27f33'; c.lineWidth = 3.5;                                    // scale pattern
+      for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(-14 + k * 16, -8 + r * 16, 7, Math.PI * .15, Math.PI * .85); c.stroke(); }
+      c.beginPath(); c.arc(26, -2, 14, -Math.PI * .5, Math.PI * .5); c.stroke();      // gill line
+      c.fillStyle = '#3c2a22'; ell(c, 34, -9, 5, 5); c.fillStyle = '#fff'; ell(c, 33, -10, 1.6, 1.6);
+      c.fillStyle = 'rgba(255,240,200,.45)'; ell(c, -4, -16, 22, 6);
+    } else if (name === '巧克力') {
+      c.translate(64, 64); c.rotate(-0.18);
+      c.fillStyle = 'rgba(80,40,20,.18)'; c.fillRect(-44, -24, 92, 54);
+      c.fillStyle = '#5a3426'; c.fillRect(-48, -30, 92, 58);
+      c.fillStyle = '#6f4433'; for (let x = 0; x < 3; x++) for (let z = 0; z < 2; z++) c.fillRect(-42 + x * 21, -24 + z * 25, 17, 21);
+      c.fillStyle = 'rgba(255,255,255,.12)'; for (let x = 0; x < 3; x++) for (let z = 0; z < 2; z++) c.fillRect(-42 + x * 21, -24 + z * 25, 17, 4);
+      c.fillStyle = '#e2b04a'; c.fillRect(16, -32, 32, 62);                            // gold foil
+      c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(20, -28, 4, 54);
+      c.fillStyle = '#c9473d'; c.fillRect(12, -33, 8, 64);                             // red band
+    } else {                                                                            // 小魚乾 ×3
+      for (let k = 0; k < 3; k++) {
+        c.save(); c.translate(62, 36 + k * 28); c.rotate((k - 1) * .18);
+        c.fillStyle = '#a99a86'; ell(c, 0, 0, 40, 9);
+        c.beginPath(); c.moveTo(-34, 0); c.lineTo(-50, -9); c.lineTo(-46, 0); c.lineTo(-50, 9); c.closePath(); c.fill();
+        c.fillStyle = '#6f6456'; ell(c, -2, -3, 34, 3.5);
+        c.fillStyle = '#e8e0d2'; ell(c, 4, 4, 26, 2.5);
+        c.fillStyle = '#2b2420'; ell(c, 28, -1, 3, 3);
+        c.restore();
+      }
+    }
+    return cv;
+  }
+  const dessertCache = new Map();
+  function dessertURL(name, size = 64) {
+    const key = name + '|' + size;
+    if (!dessertCache.has(key)) dessertCache.set(key, drawDessert(name, size).toDataURL('image/png'));
+    return dessertCache.get(key);
+  }
+  function dessertFromText(text) { const t = String(text || '').trim(); return DESSERT_BY_EMOJI[t] || (['小魚乾', '鯛魚燒', '巧克力'].includes(t) ? t : null); }
+  window.DessertArt = { draw: drawDessert, url: dessertURL, fromText: dessertFromText, EMOJI: DESSERT_BY_EMOJI };
 })();
