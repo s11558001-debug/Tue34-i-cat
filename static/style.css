@@ -101,3 +101,8 @@
 .cam-reset-btn{pointer-events:auto;border:1px solid #fff9;border-radius:99px;background:#fffc;color:#805b43;font:inherit;font-size:11px;font-weight:900;padding:7px 12px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 4px 12px #76533b22;transition:.2s}
 .cam-reset-btn:hover{background:#fff;transform:translateY(-1px)}
 .webgl-ready .plates-area{display:none}
+
+/* 第 4 隻貓（奶油貓）：CSS 3D 備援場景 */
+.cat-3d.cream .cat-body,.cat-3d.cream .cat-head{background:linear-gradient(120deg,#fff4d8,#cdb78e)}
+.cat-3d.cream .cat-ear{background:#e6b6a2}
+.cat-3d.cat-unused{display:none}

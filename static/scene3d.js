@@ -323,7 +323,7 @@ function getTileSlotPosition(tileIndex, playerIndex, players) {
   const base=tilePositions[tileIndex] || tilePositions[1];
   const group=players.filter(p=>p.pos===tileIndex).sort((a,b)=>a.id-b.id);
   const slot=Math.max(0,group.findIndex(p=>p.id===playerIndex));
-  const offsets=group.length<=3?[[-.48,.02],[.48,.02],[0,-.42]]:[[-.5,.12],[.5,.12],[-.3,-.42],[.3,-.42]];
+  const offsets=group.length<=3?[[-.48,.02],[.48,.02],[0,-.42]]:[[-.78,.08],[-.26,-.14],[.26,.08],[.78,-.14]];   // 4 隻同格：排成一列，避免後排被擋住
   const offset=offsets[slot%offsets.length];
   return new THREE.Vector3(base.x+offset[0],.11,base.z+offset[1]);
 }

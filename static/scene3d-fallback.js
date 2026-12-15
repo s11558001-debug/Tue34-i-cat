@@ -38,7 +38,7 @@
     tile.innerHTML = `<small>${String(i+1).padStart(2,'0')}</small><strong>${t[1]}</strong><span>${t[0]}</span><div class="tile-pawns"></div>`;
     board.appendChild(tile); tileEls.push(tile);
   });
-  const catTypes = [ ['橘橘','orange','🐈'], ['灰灰','tabby','🐈‍⬛'], ['花花','calico','🐈'] ];
+  const catTypes = [ ['橘橘','orange','🐈'], ['灰灰','tabby','🐈‍⬛'], ['花花','calico','🐈'], ['奶油','cream','😺'] ];
   const catEls = catTypes.map((c,i) => {
     const el = document.createElement('div'); el.className = `cat-3d ${c[1]}`; el.dataset.player = i;
     el.innerHTML = `<div class="cat-shadow"></div><div class="cat-stand"></div><div class="cat-body"></div><div class="cat-head"><i class="cat-ear ear-l"></i><i class="cat-ear ear-r"></i><b></b><span class="cat-eyes">●　●</span><span class="cat-nose">◆</span><span class="cat-whiskers">⌁　⌁</span></div><label>${c[0]}</label>`;
@@ -47,15 +47,16 @@
   const tilePosition = (pos, playerIndex=0) => {
     const idx = Math.max(1,Math.min(15,Number(pos)||1))-1;
     const row = Math.floor(idx/5), col = row%2===0 ? idx%5 : 4-(idx%5);
-    return {x: col*10-20, z: 8+row*12};
+    return {x: col*10-20 + (playerIndex-1.5)*2.4, z: 8+row*12};
   };
   let latestState = null;
   function updateState(state) {
     if (!state?.players) return; latestState = state;
     tileEls.forEach(el => el.querySelector('.tile-pawns').innerHTML='');
-    state.players.forEach((p,i) => {
+    catEls.forEach((el,i) => el.classList.toggle('cat-unused', i >= state.players.length));
+    state.players.slice(0, catEls.length).forEach((p,i) => {
       const pos = Math.max(1,Math.min(15,p.pos||1));
-      const pawn = document.createElement('i'); pawn.className = `pawn-3d ${catTypes[i][1]}`; pawn.textContent = ['🐈','🐈‍⬛','🐈'][i];
+      const pawn = document.createElement('i'); pawn.className = `pawn-3d ${catTypes[i][1]}`; pawn.textContent = catTypes[i][2];
       tileEls[pos-1].querySelector('.tile-pawns').appendChild(pawn);
       const point = tilePosition(pos,i); catEls[i].style.setProperty('--cat-x',`${point.x}%`); catEls[i].style.setProperty('--cat-z',`${point.z}%`);
       catEls[i].querySelector('label').textContent = p.name || catTypes[i][0];
@@ -69,7 +70,7 @@
   window.TreatHeist3D = {
     updateState,
     getTileSlotPosition: tilePosition,
-    async playStart(state){ updateState(state); for(let i=0;i<3;i++){catEls[i].classList.add('sneaking'); await delay(360);catEls[i].classList.remove('sneaking');} },
+    async playStart(state){ updateState(state); for(let i=0;i<Math.min(catEls.length,state?.players?.length||3);i++){catEls[i].classList.add('sneaking'); await delay(360);catEls[i].classList.remove('sneaking');} },
     async playMove(i,from,to,steps,state){ const el=catEls[i]; if(!el)return; el.classList.add(steps>=3?'pouncing':'walking'); await delay(steps>=3?760:steps===2?620:420); el.classList.remove('pouncing','walking'); updateState(state); },
     async playTake(i){await bounce(i,'celebrating',620);},
     async playHide(i){catEls[i]?.classList.add('hiding');await delay(800);catEls[i]?.classList.remove('hiding');},
