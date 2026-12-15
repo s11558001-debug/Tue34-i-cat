@@ -105,8 +105,34 @@
     const select = document.querySelector('#player-count');
     if (select && !select.dataset.v41hero) { select.dataset.v41hero = '1'; select.addEventListener('change', () => setTimeout(refreshHero, 0)); }
   }
+  /** 名字欄若沒被 game.js 產生（例如網站上的 game.js 是舊版），由這裡依人數產生 #name-0…#name-(n-1)。 */
+  function renderNameFieldsIfMissing() {
+    const fields = document.querySelector('#name-fields'); const select = document.querySelector('#player-count');
+    if (!fields || !select) return;
+    const n = Math.max(2, Math.min(4, Number(select.value) || 3));
+    const inputs = fields.querySelectorAll('input');
+    if (fields.dataset.v41owner !== '1' && inputs.length) return;          // game.js 有產生 → 不插手
+    if (fields.dataset.v41owner === '1' && inputs.length === n) return;
+    const old = [...inputs].map((i) => i.value);
+    fields.dataset.v41owner = '1';
+    fields.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const k = KIND_ORDER[i];
+      const row = document.createElement('label'); row.className = 'setup-player ' + k; row.htmlFor = 'name-' + i;
+      row.innerHTML = `<span class="setup-cat-avatar"></span><span class="setup-label">${KIND_LABEL[k]}</span><input id="name-${i}" maxlength="10" autocomplete="off">`;
+      row.querySelector('input').value = old[i] || DEFAULT_NAMES[i];
+      fields.appendChild(row);
+    }
+    decorateSetup();
+  }
   function ensurePlayerCount() {
-    if (document.querySelector('#player-count')) { watchSetup(); return; }   // 原生人數選單：交給 game.js
+    if (document.querySelector('#player-count')) {                           // 原生人數選單：優先交給 game.js
+      watchSetup();
+      setTimeout(renderNameFieldsIfMissing, 0);
+      const select = document.querySelector('#player-count');
+      if (!select.dataset.v41fields) { select.dataset.v41fields = '1'; select.addEventListener('change', () => setTimeout(renderNameFieldsIfMissing, 0)); }
+      return;
+    }
     let select = document.querySelector('#player-count');
     const firstInput = document.querySelector('#name-0');
     if (!firstInput) return;
@@ -285,10 +311,20 @@
     .setup-art .big-dessert{display:flex;gap:6px;align-items:flex-end;justify-content:center;font-size:0}
     .setup-art .big-dessert .cat-portrait{width:92px;height:92px;filter:drop-shadow(0 12px 8px #9a563b33)}
     .finish-cat{display:flex;gap:8px;justify-content:center;font-size:0}.finish-cat .cat-portrait{width:96px;height:96px}
+    .player-count-picker{display:flex;align-items:center;gap:12px;margin:24px 0 12px;color:#947660;font-size:12px;font-weight:900}
+    .player-count-picker label{font-size:12px}
+    .player-count-picker select{border:1px solid #ecd9c8;background:#fff;border-radius:11px;padding:9px 14px;color:#684d3b;font:inherit;font-size:13px}
+    #name-fields.name-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 20px}
+    #name-fields .setup-player{display:grid;grid-template-columns:38px 1fr;align-items:center;column-gap:9px;padding:10px;background:#fff9f1;border:1px solid #f0dfce;border-radius:14px;font-size:10px;color:#947660;font-weight:700}
+    #name-fields .setup-cat-avatar{grid-row:span 2;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:#fff0df}
+    #name-fields .setup-player input{grid-column:2;margin-top:4px;padding:9px 10px;font:inherit;font-size:12px;border:1px solid #ecd9c8;border-radius:10px;background:#fff;color:#49372e;width:100%;box-sizing:border-box}
     .dice svg{display:block}.dice-caption{display:block;font-size:10px;color:#a0775b;min-width:72px;text-align:center}
   `;
   document.head.appendChild(style);
 
+  // 出錯時在畫面上提示（方便截圖回報），不再「按了沒反應」
+  window.addEventListener('error', (e) => { try { showToast('程式錯誤：' + (e.message || e.error)); } catch (_) {} });
+  window.addEventListener('unhandledrejection', (e) => { try { showToast('程式錯誤：' + (e.reason?.message || e.reason)); } catch (_) {} });
   const init = () => { ensurePlayerCount(); decorateSetup(); if (gameState) decorateGame(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   window.TreatHeistV41 = { flushAlarm, get alarmBatch() { return alarmBatch; }, showDice, decorateGame, decorateSetup, version: '4.1' };
