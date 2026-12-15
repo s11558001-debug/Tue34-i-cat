@@ -1,4 +1,4 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from './vendor/three.module.min.js';
 import { CameraDirector } from './camera-director.js';
 
 const host = document.querySelector('#three-scene');

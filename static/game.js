@@ -1,10 +1,13 @@
 const $ = (selector) => document.querySelector(selector);
 let gameState = null;
 let busy = false;
-const CAT_EMOJI = {orange: "🐈", tabby: "🐈‍⬛", calico: "🐈"};
-const CAT_COLOR = {orange: "#e99a60", tabby: "#89909a", calico: "#d6a36d"};
-const CAT_BG = {orange: "#fff0df", tabby: "#edf0f2", calico: "#fff1e8"};
-const DESSERT_EMOJI = {"小魚乾":"🐟", "鯛魚燒":"🐟", "巧克力":"🍫"};
+const CAT_EMOJI = {orange: "🐈", tabby: "🐈‍⬛", calico: "🐱", cream: "😺"};
+const CAT_LABEL = {orange:"橘貓",tabby:"虎斑貓",calico:"三花貓",cream:"奶油貓"};
+const CAT_ORDER = ["orange","tabby","calico","cream"];
+const CAT_COLOR = {orange: "#e99a60", tabby: "#89909a", calico: "#d6a36d", cream:"#d9bd8c"};
+const CAT_BG = {orange: "#fff0df", tabby: "#edf0f2", calico: "#fff1e8", cream:"#fff5dc"};
+const DESSERT_EMOJI = {"小魚乾":"🐟", "鯛魚燒":"🥮", "巧克力":"🍫"};
+const TILE_DESSERT_EMOJI = DESSERT_EMOJI;
 const TILE_EMOJI = {start:"🚪", dessert:"🍰", alarm:"🚨", box:"📦", finish:"🏁"};
 
 async function api(path, payload={}) {
@@ -29,7 +32,7 @@ function renderBoard() {
     const cell=document.createElement("div");cell.className=`tile ${tile.type}`;
     if(positions[tile.pos])cell.classList.add("active-tile");
     const number=document.createElement("span");number.className="tile-num";number.textContent=String(tile.pos).padStart(2,"0");
-    const emoji=document.createElement("span");emoji.className="tile-emoji";emoji.textContent=TILE_EMOJI[tile.type];
+    const emoji=document.createElement("span");emoji.className="tile-emoji";emoji.textContent=tile.type==="dessert"?TILE_DESSERT_EMOJI[tile.name]:TILE_EMOJI[tile.type];
     const name=document.createElement("span");name.className="tile-name";name.textContent=tile.type==="dessert"?`${tile.name} ${tile.score}分`:tile.name;
     const pawns=document.createElement("div");pawns.className="cat-pawns";(positions[tile.pos]||[]).forEach(p=>{const pawn=document.createElement("span");pawn.className="pawn";pawn.textContent=CAT_EMOJI[p.color];pawn.title=p.name;pawns.appendChild(pawn);});
     cell.append(number,emoji,name,pawns);board.appendChild(cell);
@@ -53,7 +56,8 @@ function renderPlates(){
   const holder=$("#plates-area");holder.innerHTML="";
   gameState.players.forEach(p=>{const plate=document.createElement("div");plate.className="plate";const label=document.createElement("span");label.className="plate-label";label.textContent=p.name+" 的點心盤";plate.appendChild(label);if(!p.desserts.length){const empty=document.createElement("span");empty.className="plate-empty";empty.textContent="等待甜點上桌…";plate.appendChild(empty);}else p.desserts.forEach(d=>{const food=document.createElement("span");food.className="plate-food";food.textContent=DESSERT_EMOJI[d.name];food.title=`${d.name} ${d.score}分`;plate.appendChild(food);});holder.appendChild(plate);});
 }
-function render() {
+let alarmPlan=null;
+async function render() {
   if(!gameState)return;
   $("#round-number").textContent=gameState.round;
   $("#last-event").textContent=gameState.last_event;
@@ -63,6 +67,8 @@ function render() {
   renderBoard();renderPlayers();renderPlates();
   window.treatHeistState=gameState;
   if(window.TreatHeist3D) window.TreatHeist3D.updateState(gameState);
+  // 一個行動全部結束、輪到下一位貓咪時，鏡頭平滑縮小回俯視總覽；轉場期間按鈕保持鎖定
+  if(window.TreatHeist3D && typeof window.TreatHeist3D.cameraOverview==="function" && gameState.phase==="ready" && !gameState.game_over){ setBusy(true); try{ await window.TreatHeist3D.cameraOverview(); }catch(_e){} }
   setBusy(false);
   if(gameState.phase==="dessert_choice")promptDessert();
   if(gameState.phase==="alarm_choice")promptAlarm();
@@ -80,7 +86,7 @@ async function submitDessert(take){
   hideModal();setBusy(true);
   try{
     const data=await api("/api/dessert",{take});gameState=data.state;
-    if(take && window.TreatHeist3D) await window.TreatHeist3D.playTake(playerIndex,gameState);
+    if(take && window.TreatHeist3D) await window.TreatHeist3D.playTake(playerIndex);
     render();
   }catch(e){setBusy(false);showToast(e.message);}
 }
@@ -99,26 +105,31 @@ async function submitAlarm(useHide){
   hideModal();setBusy(true);
   try{
     const data=await api("/api/alarm/decision",{use_hide:useHide});gameState=data.state;
-    if(window.TreatHeist3D){
-      if(useHide) await window.TreatHeist3D.playHide(playerIndex);
-      else {
-        const newScore=gameState.players[playerIndex]?.score ?? oldScore;
-        await window.TreatHeist3D.playManagerAttack(playerIndex,Math.max(0,oldScore-newScore),gameState);
-      }
-    }
-    render();
+    alarmPlan ||= {hiders:[],victims:[]};
+    if(useHide) alarmPlan.hiders.push(playerIndex);
+    else alarmPlan.victims.push({playerIndex,lost:Math.max(0,oldScore-(gameState.players[playerIndex]?.score ?? oldScore))});
+    // 全部詢問完才一次演出：躲藏 → 店長衝進來 → 依玩家順序追打
+    if(gameState.phase!=="alarm_choice") await resolveAlarm();
+    await render();
   }catch(e){setBusy(false);showToast(e.message);}
+}
+async function resolveAlarm(){
+  const plan=alarmPlan||{hiders:[],victims:[]};alarmPlan=null;
+  if(!window.TreatHeist3D) return;
+  plan.victims.sort((a,b)=>a.playerIndex-b.playerIndex);
+  await window.TreatHeist3D.playAlarmResolution(plan.hiders,plan.victims,gameState);
 }
 function showFinish(){
   $("#modal").classList.add("hidden");const winners=gameState.winners;
   $("#winner-text").textContent=winners.length>1?`恭喜 ${winners.join("、")} 並列冠軍！`:`恭喜 ${winners[0]} 成為偷點心大王！`;
   const ranking=$("#final-ranking");ranking.innerHTML="";
-  [...gameState.players].sort((a,b)=>b.score-a.score).forEach((p,i)=>{const row=document.createElement("div");row.className="rank-row"+(winners.includes(p.name)?" winner":"");row.innerHTML=`<span>${["🥇","🥈","🥉"][i]} ${escapeHtml(p.name)}</span><strong>${Number(p.score).toFixed(1)} 分</strong>`;ranking.appendChild(row);});
+  [...gameState.players].sort((a,b)=>b.score-a.score).forEach((p,i)=>{const row=document.createElement("div");row.className="rank-row"+(winners.includes(p.name)?" winner":"");row.innerHTML=`<span>${["🥇","🥈","🥉","4️⃣"][i]} ${escapeHtml(p.name)}</span><strong>${Number(p.score).toFixed(1)} 分</strong>`;ranking.appendChild(row);});
   $("#finish-screen").classList.remove("hidden");$("#roll-btn").disabled=true;
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function startGame(){
-  const names=[0,1,2].map(i=>$(`#name-${i}`).value.trim());
+  const count=Number($("#player-count").value);
+  const names=Array.from({length:count},(_,i)=>$(`#name-${i}`).value.trim());
   setBusy(true);
   try{
     const data=await api("/api/new-game",{names});gameState=data.state;
@@ -133,6 +144,7 @@ async function roll(){
   const playerIndex=before.current_index;
   const oldPos=before.players[playerIndex].pos;
   const oldScores=before.players.map(p=>Number(p.score));
+  $("#three-scene").scrollIntoView({block:"center",behavior:"smooth"});   // 讓鏡頭演出完整出現在視窗內
   setBusy(true);const dice=$("#dice-face");dice.classList.remove("rolling");void dice.offsetWidth;dice.classList.add("rolling");
   try{
     const data=await api("/api/roll");gameState=data.state;
@@ -140,17 +152,35 @@ async function roll(){
     const landed=gameState.board[moved.pos];
     if(window.TreatHeist3D){
       await window.TreatHeist3D.playMove(playerIndex,oldPos,moved.pos,gameState.last_roll,gameState);
-      if(landed?.type==="alarm") await window.TreatHeist3D.playAlarmIntro();
-      const penalties=gameState.players.map((p,i)=>({playerIndex:i,lost:Math.max(0,oldScores[i]-Number(p.score))}))
-        .filter(item=>item.lost>0 || (landed?.type==="alarm" && before.players[item.playerIndex].hide_cards===0 && gameState.players[item.playerIndex].pos<=8 && gameState.players[item.playerIndex].score===0));
-      if(penalties.length) await window.TreatHeist3D.playPenaltyBatch(penalties,gameState);
+      if(landed?.type==="alarm"){
+        await window.TreatHeist3D.playAlarmIntro();
+        const penalties=gameState.players.map((p,i)=>({playerIndex:i,lost:Math.max(0,oldScores[i]-Number(p.score))}))
+          .filter(item=>item.lost>0 || (before.players[item.playerIndex].hide_cards===0 && gameState.players[item.playerIndex].pos<=8 && gameState.players[item.playerIndex].score===0));
+        alarmPlan={hiders:[],victims:penalties};
+        if(gameState.phase!=="alarm_choice") await resolveAlarm();   // 沒有人需要被詢問，直接進入店長演出
+      }
       if(landed?.type==="box") await window.TreatHeist3D.playBoxSearch(playerIndex,gameState);
       if(gameState.game_over) await window.TreatHeist3D.playFinish();
     }
     render();
   }catch(e){if(gameState)render();setBusy(false);showToast(e.message);}
 }
-function resetToSetup(){gameState=null;$("#finish-screen").classList.add("hidden");$("#game-screen").classList.add("hidden");$("#setup-screen").classList.remove("hidden");}
+function resetToSetup(){gameState=null;alarmPlan=null;$("#finish-screen").classList.add("hidden");$("#game-screen").classList.add("hidden");$("#setup-screen").classList.remove("hidden");}
+function renderNameFields(){
+  const count=Number($("#player-count").value), holder=$("#name-fields");
+  const defaults=["橘橘","灰灰","花花","奶油"];
+  const previous=Array.from(holder.querySelectorAll("input"),el=>el.value);
+  holder.innerHTML="";
+  CAT_ORDER.slice(0,count).forEach((color,i)=>{
+    const label=document.createElement("label");label.className=`setup-player ${color}`;
+    const avatar=document.createElement("span");avatar.className="setup-cat-avatar";avatar.textContent=CAT_EMOJI[color];
+    const caption=document.createElement("span");caption.textContent=`玩家 ${i+1}・${CAT_LABEL[color]}`;
+    const input=document.createElement("input");input.id=`name-${i}`;input.maxLength=12;input.value=previous[i]||defaults[i];input.setAttribute("aria-label",`${CAT_LABEL[color]}玩家名稱`);
+    label.append(avatar,caption,input);holder.appendChild(label);
+  });
+}
+$("#player-count").addEventListener("change",renderNameFields);
+renderNameFields();
 $("#start-btn").addEventListener("click",startGame);
 $("#roll-btn").addEventListener("click",roll);
 $("#replay-btn").addEventListener("click",resetToSetup);

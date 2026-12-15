@@ -19,7 +19,13 @@
 - 動畫播放期間鎖定擲骰操作，避免回合狀態與演出重疊。
 - JSON API 與 Flask session 保存目前遊戲狀態。
 
-## Windows 本機啟動
+## 最快的玩法（Windows）
+
+直接雙擊資料夾裡的 **`啟動遊戲.bat`**：第一次會自動安裝 Flask，接著開啟瀏覽器到 <http://127.0.0.1:5000>。玩的時候不要關掉黑色視窗。
+
+> ⚠️ 不能直接雙擊 `templates/index.html`，也不能放到 GitHub Pages：這個遊戲需要 Flask 伺服器（`app.py`）提供 `/api/...`，否則畫面打不開、也不能擲骰。
+
+## Windows 本機啟動（手動）
 
 建議使用 Python 3.10 或更新版本。
 
@@ -56,7 +62,7 @@ node --test tests/test_camera_director.mjs
 node tests/smoke/run_smoke.mjs
 ```
 
-注意：API 自動化測試需要先安裝 `requirements.txt` 中的 Flask。Three.js 由瀏覽器透過 jsDelivr CDN 載入，首次開啟 3D 場景需要可連線至該 CDN，且瀏覽器需支援 WebGL。
+注意：API 自動化測試需要先安裝 `requirements.txt` 中的 Flask。Three.js 已改用本機的 `static/vendor/three.module.min.js`（r160），不需要網路連線；瀏覽器需支援 WebGL，不支援時會自動使用 CSS 3D 備援場景。
 
 ## JSON API
 
@@ -99,6 +105,9 @@ treat-heist/
 │   ├── game.js            # API 串接、畫面更新、互動流程與動畫呼叫
 │   ├── scene3d.js         # Three.js 場景、程序化模型、角色與事件動畫
 │   └── camera-director.js # V4.0 三組機位與平滑運鏡（不依賴 Three.js）
+├── docs/screenshots/      # 特效與結尾畫面截圖
+├── _舊版備份/            # 整理時從根目錄移出的另一版本檔案（目前沒有使用）
+├── 啟動遊戲.bat          # Windows 一鍵啟動
 └── tests/
     ├── test_game.py       # 規則與 API 自動化測試
     ├── test_camera_director.mjs  # V4.0 運鏡單元測試
