@@ -24,12 +24,12 @@
       <div class="setup-copy">
         <div class="eyebrow">WELCOME, LITTLE THIEVES</div>
         <h2>店長不在？<br><em>點心大作戰</em>開始！</h2>
-        <p>趁海盜店長轉身的時候，偷偷溜進後廚。三隻貓咪，誰能帶著最多甜點滿載而歸？</p>
-        <div class="name-fields">
-          <label>🐈 橘貓<input id="name-0" maxlength="12" value="橘橘"></label>
-          <label>🐈‍⬛ 虎斑貓<input id="name-1" maxlength="12" value="灰灰"></label>
-          <label>🐈 三花貓<input id="name-2" maxlength="12" value="花花"></label>
+        <p>趁海盜店長轉身的時候，偷偷溜進後廚。2～4 隻貓咪一起出動，誰能帶著最多甜點滿載而歸？</p>
+        <div class="player-count-picker">
+          <label for="player-count">選擇玩家人數</label>
+          <select id="player-count"><option value="2">2 人</option><option value="3" selected>3 人</option><option value="4">4 人</option></select>
         </div>
+        <div class="name-fields" id="name-fields"></div>
         <button id="start-btn" class="primary-btn">推開後廚門，開始遊戲 <span>→</span></button>
         <div class="rule-note">🎲 特製骰子：1、2、3 點各出現兩面　·　每隻貓咪 2 張拿取卡、1 張躲藏卡</div>
       </div>
@@ -51,7 +51,7 @@
           <div class="counter-shadow"></div>
         </div>
         <div id="three-scene" class="three-scene" aria-label="3D 咖啡廳後廚與十五格遊戲棋盤">
-          <div class="three-scene-hud"><span>✦ 3D 後廚・拖曳旋轉／滾輪縮放</span></div>
+          <div class="three-scene-hud"><span>✦ 3D 後廚場景</span><span>備料桌・甜點路線・貓咪小隊</span></div>
           <div id="three-loading" class="three-loading">正在準備貓咪的後廚秘密基地…</div>
         </div>
         <div class="board-wrap" id="board-fallback">
@@ -65,7 +65,7 @@
       <section class="control-row">
         <div class="turn-card"><div class="turn-cat" id="turn-cat">🐈</div><div><div class="eyebrow">NOW IT'S YOUR TURN</div><strong id="turn-name">橘橘</strong><small id="turn-hint">準備好偷點心了嗎？</small></div></div>
         <div class="dice-panel"><div class="dice" id="dice-face"><span>?</span></div><button id="roll-btn" class="primary-btn dice-btn">🎲 擲骰子</button></div>
-        <div class="event-card"><div class="event-icon">📜</div><div><div class="eyebrow">MISSION LOG</div><p id="last-event">三隻貓咪偷偷溜進後廚！</p></div></div>
+        <div class="event-card"><div class="event-icon">📜</div><div><div class="eyebrow">MISSION LOG</div><p id="last-event">貓咪小隊偷偷溜進後廚！</p></div></div>
       </section>
 
       <section class="players-section">
@@ -88,9 +88,13 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <!-- 先建立本機 CSS 3D 備援場景；Three.js（已放在 static/vendor，不需 CDN）載入成功後會自動接手。 -->
+  <!-- 本機 CSS 3D 場景為預設主場景，不依賴 CDN、WebGL 或外部模組。 -->
   <script src="{{ url_for('static', filename='scene3d-fallback.js') }}"></script>
   <script src="{{ url_for('static', filename='game.js') }}"></script>
+  <!-- V4.1：共用貓咪繪圖（3D 臉部與頁面頭像一致）與流程修正層，必須放在 game.js 之後 -->
+  <script src="{{ url_for('static', filename='cat-art.js') }}"></script>
+  <script src="{{ url_for('static', filename='game-v41.js') }}"></script>
+  <!-- V4.0/V4.1：Three.js WebGL 場景（運鏡、光影、特效）。載入失敗時自動保留上面的 CSS 3D 場景。 -->
   <script type="module" src="{{ url_for('static', filename='scene3d.js') }}"></script>
 </body>
 </html>
